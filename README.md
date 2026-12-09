@@ -1,224 +1,193 @@
-# SyncNada — Complete User Guide & Project Overview
+# SyncNada — User Guide & Feature Manual
 
-**SyncNada** is an offline multi-device synchronized music player for Android (Android 8.0+ / API 26+). It turns ordinary smartphones into one coordinated sound system so every connected phone plays the same locally stored music at the same moment through its built-in speaker or connected earphones—without internet access, accounts, or cloud servers.
-
----
-
-## Table of Contents
-
-1. [Downloading & Installing the APK](#1-downloading--installing-the-apk)
-2. [Supported Audio Formats & Hardware Requirements](#2-supported-audio-formats--hardware-requirements)
-3. [Connecting Phones Offline (No Internet Needed)](#3-connecting-phones-offline-no-internet-needed)
-4. [Creating a Session (Host Guide)](#4-creating-a-session-host-guide)
-5. [Joining a Session (Participant Guide)](#5-joining-a-session-participant-guide)
-6. [Adding Music & Managing the Queue](#6-adding-music--managing-the-queue)
-7. [Playback Controls & Late Joining](#7-playback-controls--late-joining)
-8. [User Roles, Permissions & Host Voting](#8-user-roles-permissions--host-voting)
-9. [Participant Volume Control & Privacy Consent](#9-participant-volume-control--privacy-consent)
-10. [Bluetooth & Audio Output Calibration](#10-bluetooth-and-audio-output-calibration)
-11. [Relay Mode (Extending to More Phones)](#11-relay-mode-extending-to-more-phones)
-12. [Background Playback & Battery Settings](#12-background-playback--battery-settings)
-13. [Network & Sync Diagnostics (Advanced)](#13-network--sync-diagnostics-advanced)
-14. [Troubleshooting & Additional Documentation](#14-troubleshooting--additional-documentation)
+**SyncNada** turns multiple Android smartphones (Android 8.0+) into one synchronized sound system—completely offline, with zero internet connection, accounts, or external speakers required.
 
 ---
 
-## 1. Downloading & Installing the APK
+## 1. Installing the App (After Download)
 
-SyncNada is built in the cloud via GitHub Actions—no local compiler setup is needed:
+Once you have downloaded **`app-release.apk`** onto your Android phones:
 
-1. Open the repository on GitHub and go to the **Actions** tab.
-2. Open the latest green **Build SyncNada Android APK & Run Tests** run.
-3. Download the **`syncnada-release-apk`** artifact (recommended for real-device listening and timing accuracy; `syncnada-debug-apk` is only needed for developer debugging).
-4. Or download via GitHub CLI:
-   ```powershell
-   gh run download -n syncnada-release-apk -D .\apk-release
-   ```
-5. Copy `app-release.apk` to each Android phone, tap it, and enable **Install unknown apps** when prompted.
+1. Tap **`app-release.apk`** in your phone's **Files** or **Downloads** app.
+2. If Android prompts *"For your security, your phone isn't allowed to install unknown apps from this source"*, tap **Settings** → enable **Allow from this source** → go back and tap **Install**.
+3. Open **SyncNada** on every phone that will join the session.
+4. *(Recommended)* On each phone, open **Settings (gear icon, top-right)** → **Device Display Name**, enter a recognizable name (e.g., `Teacher Phone`, `Alex Pixel`, `Car Dash`), and tap the checkmark (`✓`) to save.
+5. *(Recommended for long playback)* In **Settings → Background Playback Battery Optimization**, tap **Configure** and choose **Unrestricted** / **Don't optimize** so Android does not pause playback when the screen locks.
 
 ---
 
-## 2. Supported Audio Formats & Hardware Requirements
+## 2. Offline Network Setup (Do This Before Starting)
 
-- **Minimum OS**: Android 8.0 (API 26) or newer.
-- **Supported Audio Formats**: `MP3`, `AAC`, `M4A`, `WAV`, `FLAC`, `OGG` (stored locally on any host or authorized DJ phone).
-- **Permissions Used**:
-  - **Audio / Media (`READ_MEDIA_AUDIO` / `READ_EXTERNAL_STORAGE`)**: To scan and play your local songs.
-  - **Nearby Wi-Fi / Location (`NEARBY_WIFI_DEVICES` / `ACCESS_FINE_LOCATION` on Android ≤12)**: Required by Android for local NSD session discovery.
-  - **Notifications (`POST_NOTIFICATIONS`)**: Required on Android 13+ for background media controls and Host Voting action notifications.
-  - **Bluetooth Connect (`BLUETOOTH_CONNECT`)**: To detect connected Bluetooth headphones/speakers for per-device latency calibration.
-  - **Camera (`CAMERA`, optional)**: Only requested if you tap **Scan Session QR Code**.
+SyncNada works 100% offline over any local Wi-Fi network. Pick **one** of these two setups:
 
----
+### Setup A: Phone Hotspot (Works Anywhere — Classrooms, Trips, Outdoors)
+1. On **one phone** (usually the Host), open Android **Settings → Hotspot & Tethering → Portable Wi-Fi Hotspot** and turn it **ON**. Mobile data does **not** need to be enabled.
+2. On **all other phones**, open Android **Wi-Fi** settings and connect to that hotspot.
+3. If Android shows *"Connected without internet"* or pops up *"Wi-Fi has no internet access — stay connected?"*, tap **Yes / Stay connected**. SyncNada binds directly to the Wi-Fi interface so Android does not route session traffic away over cellular data.
 
-## 3. Connecting Phones Offline (No Internet Needed)
-
-SyncNada works completely offline using any local IP network:
-
-### Option A: Phone Hotspot (Recommended Offline Setup)
-1. On **one phone** (typically the Host, or any phone with good battery), turn on **Portable Wi-Fi Hotspot**. Mobile data does **not** need to be turned on.
-2. Connect all other phones to that Wi-Fi hotspot.
-3. If Android displays *"Connected without internet"* or asks *"Stay connected?"*, tap **Yes / Stay connected**. SyncNada binds its sockets directly to the local Wi-Fi network via `ConnectivityManager` so Android does not route traffic away over cellular data.
-
-### Option B: Shared Local Wi-Fi Router
-- Connect all phones to the same Wi-Fi router (even if the router has no internet uplink).
+### Setup B: Shared Wi-Fi Router (With or Without Internet)
+- Connect all phones to the same local Wi-Fi network.
 
 ---
 
-## 4. Creating a Session (Host Guide)
+## 3. Quick Start: How to Use SyncNada
 
-1. Open **SyncNada** on the coordinator phone.
-2. Tap **Start Session (Host)**.
-3. Enter a **Session Name** (for example, `Classroom Audio` or `Road Trip`).
-4. Choose a **Session Template**:
-   - **Classroom**: Only the Owner/Host controls playback; host voting and song suggestions are disabled by default.
-   - **Party**: Participants can suggest/add songs, multiple DJs can manage the queue, and host voting is enabled.
-   - **Trip**: Balanced continuous playback with voting and relay support enabled.
-   - **Custom**: Customize individual toggles (**Allow Host Requests & Majority Voting**, **Allow Track Suggestions / DJ Uploads**, **Enable Relay Mode**).
-5. Tap **Launch Session** and grant requested permissions when prompted.
-6. Once inside the **Now Playing** screen, tap the **QR Code** icon in the top bar to display:
-   - The scannable **QR Code** (contains IP, ports, PIN, and session token).
-   - The **6-digit Session PIN** and **Host IP:Port** (for manual or nearby joining).
+### For the Person Hosting (Playing Music)
+1. Open **SyncNada** and tap **Start Session (Host)**.
+2. Enter a **Session Name** and pick a **Session Template** (`Classroom`, `Party`, `Trip`, or `Custom`).
+3. Tap **Launch Session** and allow the requested permissions.
+4. Tap the **QR Code** icon in the top-right bar so others can scan and join, or read out the **6-digit PIN**.
+5. Tap **Add Music** to pick songs from your phone. Playback starts automatically in sync across all connected phones.
 
----
-
-## 5. Joining a Session (Participant Guide)
-
-1. On each joining phone, open **SyncNada** and tap **Join Session**.
-2. First, choose your **remote volume permission** under **"Allow the host to control my volume?"** (off by default—see [Section 9](#9-participant-volume-control--privacy-consent)).
-3. Connect using any of these 4 methods:
-   - **QR Code (Fastest)**: Tap **Scan Session QR Code** and point the camera at the Host's QR sheet. No typing required.
-   - **Nearby Sessions (mDNS/NSD)**: Wait a moment for **Nearby Sessions (Local Network)** to list active sessions, tap **Select**, enter the **6-digit Session PIN**, and tap **Connect**.
-   - **Manual IP & PIN (Fallback)**: Enter the **6-digit Session PIN**, **Host IP** (e.g., `192.168.43.1`), and **Port** (default `8765`), then tap **Connect**.
-   - **Recent Sessions**: On the Home screen under **Recent Sessions**, tap **Rejoin** if reconnecting to a previous host IP/PIN.
+### For Everyone Joining
+1. Open **SyncNada** and tap **Join Session**.
+2. Choose whether to allow the Host to adjust your volume under **"Allow the host to control my volume?"** (set to **Don't allow** by default).
+3. Tap **Scan Session QR Code** and scan the Host's screen—or select the session under **Nearby Sessions**, enter the **6-digit PIN**, and tap **Connect**.
+4. Put your phone on a table for distributed speaker audio, or plug in / pair your earphones to listen privately in sync.
 
 ---
 
-## 6. Adding Music & Managing the Queue
+## 4. Complete Feature Guide (Description, Purpose & Setup)
 
-1. On **Now Playing**, tap **Add Music** (or open **Queue (N)** → **Add Songs**).
-2. The **Device Music** sheet automatically scans all supported songs on your phone (`MediaStore`):
-   - Use the **Search songs or artists...** bar to filter quickly.
-   - Tap individual checkboxes, or tap **Select All (N)** to queue your entire filtered library at once.
-   - Tap **Add (K)** to import and distribute them.
-   - If a song is stored in a folder not indexed by Android's media library (e.g., an external drive or custom folder), tap **Browse Files** to open Android's system file picker (`ACTION_OPEN_DOCUMENT`).
-3. **File Distribution & Caching**:
-   - Tracks are hashed with **SHA-256** and cached locally—devices never re-download a song they already have cached.
-   - Interrupted downloads automatically resume using HTTP `206 Partial Content` byte ranges.
-   - Files larger than **50 MB** (such as long lossless FLAC/WAV tracks) trigger a large-file warning because they take longer to transfer over Wi-Fi.
-   - If a **DJ** or authorized **Co-Host** adds a song stored on their own phone, SyncNada uploads it to the Coordinator and distributes it across the session.
-4. **Reordering & Selecting**:
-   - Open **Queue (N)**, drag the handle on the right of any song to reorder, or tap any song to jump to it immediately.
+### 4.1 Session Templates (`Classroom`, `Party`, `Trip`, `Custom`)
+- **Description**: Pre-configured rule presets that define who can control music, add songs, vote for Host, or act as a relay.
+- **Purpose**: Lets you launch the right session rules in one tap without configuring individual permissions manually.
+  - **Classroom**: Only the Owner/Teacher controls playback; Host voting and listener song suggestions are turned off.
+  - **Party**: Listeners can suggest/upload songs, DJs can reorder the queue, and participants can vote on Host changes.
+  - **Trip**: Designed for road trips with continuous playback priority, voting, and relay support enabled.
+  - **Custom**: Lets you toggle **Allow Host Requests & Majority Voting**, **Allow Track Suggestions / DJ Uploads**, and **Enable Relay Mode** individually.
+- **Setup**: On the Home screen, tap **Start Session (Host)** → select one of the four **Session Template** tabs → adjust switches if needed → tap **Launch Session**.
 
 ---
 
-## 7. Playback Controls & Late Joining
-
-- **Transport Controls**: Play/Pause, Next, Previous, Seek slider, Shuffle, and Repeat (`OFF` → `ALL` → `ONE`).
-- **Continuous Gapless Transitions**: When a song ends, the Coordinator automatically schedules and starts the next queued song using a future host-time timestamp, while devices prefetch the upcoming track in the background.
-- **Late Joining**: If a phone joins halfway through a track (or finishes downloading slightly after the host starts), it automatically calculates the live host timeline position and starts playing at the exact synchronized point without interrupting anyone else.
-- **Disconnection Recovery**: If a participant temporarily loses Wi-Fi, it keeps playing locally using its last reliable clock offset and reconnects automatically with exponential backoff.
-
----
-
-## 8. User Roles, Permissions & Host Voting
-
-Open **Participants** (group icon in the top-right of **Now Playing**) to view connected devices, sync health, output routes, and roles.
-
-### Role Capabilities (Enforced on the Coordinator)
-| Role | Control Playback & Queue | Add / Suggest Songs | Promote / Demote Roles | Remove Devices & Policy |
-| :--- | :--- | :--- | :--- | :--- |
-| **OWNER** | Yes | Yes | All roles | Yes |
-| **PRIMARY_HOST** | Yes | Yes | `CO_HOST`, `DJ`, `LISTENER` | Non-Owner/Host devices |
-| **CO_HOST** | Yes | Yes | No | No |
-| **DJ** | Yes (reorder if policy allows) | Yes | No | No |
-| **LISTENER** | No | Only if suggestions enabled | No | No |
-
-### Direct Role Management
-- The **Owner** or **Primary Host** can tap **Change Role** on any participant to make them `PRIMARY_HOST`, `CO_HOST`, `DJ`, or `LISTENER`, or tap **Remove** to disconnect them.
-
-### Requesting Host Privileges & Majority Voting
-1. Any participant can tap **Request to become Host** on the **Now Playing** screen (when enabled by session policy).
-2. All other eligible connected phones receive both an **in-app voting banner** and a **system notification with Accept / Reject buttons** showing live progress (e.g., *"Alex wants to become Host — 4 of 7 participants accepted."*).
-3. **Voting Rules**:
-   - Each eligible connected device gets **1 vote**; duplicate votes are rejected.
-   - **> 50% Accept** passes immediately; **majority Reject** fails immediately.
-   - Votes expire after **30 seconds** if no majority is reached; rejected requesters enter a **60-second cooldown**.
-   - In **2-device** sessions, the existing host decides directly.
-   - When a host change succeeds (or if the Primary Host disconnects and an automatic election promotes a replacement), **music continues playing without restarting**.
+### 4.2 Multi-Method Session Joining (QR Code, Nearby Discovery, PIN, Manual IP, Rejoin)
+- **Description**: Four ways to connect phones to an active session on the same local network, plus one-tap rejoining from history.
+- **Purpose**: Ensures every Android phone can connect reliably even if camera permissions are skipped or local mDNS discovery is blocked by a router.
+- **Setup**:
+  - **QR Code**: Host taps the **QR** icon on **Now Playing**; Participant taps **Join Session → Scan Session QR Code**.
+  - **Nearby Discovery (mDNS/NSD)**: Host automatically broadcasts `_syncnada._tcp`. Participant opens **Join Session**, waits for the session card under **Nearby Sessions**, taps **Select**, types the **6-digit Session PIN**, and taps **Connect**.
+  - **Manual IP & PIN**: On **Join Session**, enter the Host's **6-digit Session PIN**, **Host IP** (shown on Host's QR sheet and Home card, e.g., `192.168.43.1`), and **Port** (`8765`), then tap **Connect**.
+  - **Recent Sessions**: On the **Home** screen under **Recent Sessions**, tap **Rejoin** to reconnect to a previously visited Host IP and PIN.
 
 ---
 
-## 9. Participant Volume Control & Privacy Consent
-
-Remote volume control is **strictly opt-in and OFF by default**. No host or DJ can ever change your volume without active permission, and the receiving phone independently enforces all rules:
-
-1. Configure your preference on **Join Session** or anytime via **Options (⋮) → Volume Permissions**:
-   - **Don't allow**: Rejects all remote volume commands.
-   - **Allow lower-only control**: Authorized controllers can lower your app output volume, never raise it.
-   - **Allow lower and raise control**: Set a **Maximum permitted volume** slider; any remote command above your cap is clamped.
-2. When a controller adjusts your volume, SyncNada ramps your app gain smoothly over ~300 ms (never breaking audio sync) and displays a **"Volume set by host"** banner with a one-tap **"Take back control"** button.
-3. Consent is bound strictly to the current Primary Host—it automatically clears if you leave, revoke permission, or a different Host takes over.
+### 4.3 Device Music Library, Batch Import & File Picker
+- **Description**: Built-in audio scanner (`MP3`, `AAC`, `M4A`, `WAV`, `FLAC`, `OGG`) with search, **Select All**, and system file browser fallback.
+- **Purpose**: Lets you queue your entire phone library in seconds or pick individual tracks stored in custom folders or SD cards.
+- **Setup**:
+  1. On **Now Playing**, tap **Add Music** (or open **Queue → Add Songs**).
+  2. Grant the Audio/Media permission when prompted. All indexed songs appear under **Device Music (N)**.
+  3. Type in **Search songs or artists...** to filter, tap individual checkboxes or **Select All (N)**, then tap **Add (K)**.
+  4. If a file isn't listed (for example in a hidden/Downloads/OTG folder), tap **Browse Files** to open Android's system file picker and multi-select files manually.
 
 ---
 
-## 10. Bluetooth and Audio Output Calibration
-
-Different speakers, wired earphones, and Bluetooth codecs introduce different hardware audio delays. Calibration is **100% local to your phone** and can never be modified remotely by a host or participant.
-
-1. Open **Options (⋮) → Audio Calibration** (or the tune icon on the Home screen).
-2. SyncNada automatically detects your active output route (**Phone Speaker**, **Wired**, **Bluetooth**, or **USB Audio**) via Android's `AudioDeviceCallback`.
-3. Enable **Click-Track Alignment Test** to play a 1 kHz metronome click every 500 ms aligned to the host timeline.
-4. Adjust the **Offset** (`-300 ms` to `+500 ms` in `5 ms` increments using the slider or `-5 ms` / `+5 ms` buttons):
-   - **Positive (`+`) values** advance playback on this phone to compensate for Bluetooth delay so sound hits your ears at the same instant as phone speakers.
-   - **Negative (`-`) values** delay playback if this device plays slightly early.
-5. Each output device's calibration profile is saved independently and automatically re-applied whenever that Bluetooth headset or wired device reconnects.
-
-> **Note**: Because Bluetooth codec buffering (SBC, AAC, aptX, LDAC) and headphone DSP latencies vary across hardware models, manual calibration helps align devices closely, though identical sample-exact sync across all Bluetooth headphones cannot be guaranteed by Android hardware.
+### 4.4 Synchronized Music Player, Continuous Queue & Song Distribution
+- **Description**: Native low-level audio playback (`MediaCodec` + `AudioTrack`) synchronized across all phones using NTP-style clock alignment and scheduled future timestamps.
+- **Purpose**: Keeps speakers and earphones aligned without audible echoes, automatically transitions gaplessly from song to song, and avoids re-downloading tracks already on a phone.
+- **Setup & Behavior**:
+  - **Play / Pause / Next / Previous / Seek**: Available on **Now Playing** for `OWNER`, `PRIMARY_HOST`, `CO_HOST`, and `DJ` roles.
+  - **Shuffle & Repeat**: Tap the Shuffle icon or Repeat icon (`OFF` → `ALL` → `ONE`) on **Now Playing**.
+  - **Reorder or Jump in Queue**: Tap **Queue (N)** → drag the handle (`=`) beside any track to reorder, or tap any track to play it immediately.
+  - **Smart Caching & >50 MB Warning**: Songs are verified with **SHA-256** and cached locally so repeat plays or rejoins skip downloading. Files over **50 MB** show a warning notice since large lossless files take longer over Wi-Fi.
+  - **DJ Uploads**: When an authorized DJ or participant adds a song stored on their own phone, SyncNada automatically uploads it to the Host and shares it with everyone else.
 
 ---
 
-## 11. Relay Mode (Extending to More Phones)
-
-When a single hotspot cannot comfortably hold all phones, SyncNada supports a tree-based **Relay Mode** (configurable up to **3 relay levels** and **6 child devices per relay**):
-
-1. Open **Options (⋮) → Settings & Debug** on a capable participant device and check **Relay Node Mode**.
-2. SyncNada tests actual hardware/OS capabilities (`WifiManager.isStaApConcurrencySupported()` on Android 11+ and Wi-Fi Direct support) and **never simulates relay mode** when hardware does not support it.
-3. If enabled, the relay node forwards sync messages, playback commands, and cached audio files to its children while tracking accumulated hop uncertainty. If a relay disconnects, children keep playing using their clock offset and reassign to another parent.
+### 4.5 Late Joining & Automatic Reconnection
+- **Description**: New or temporarily disconnected phones automatically sync to the exact live timestamp of the currently playing song.
+- **Purpose**: Allows latecomers to join halfway through a song—or recover from brief Wi-Fi drops—without restarting or interrupting music for anyone else.
+- **Setup**: Fully automatic. When you join mid-song, SyncNada syncs your clock, downloads or loads the cached track, seeks to the live host position, and starts playing in sync. If Wi-Fi drops temporarily, the phone continues playing locally and resyncs upon reconnection.
 
 ---
 
-## 12. Background Playback & Battery Settings
-
-SyncNada runs an Android **Media Playback Foreground Service** with `PARTIAL_WAKE_LOCK`, `WifiLock`, and `AudioFocus` management:
-
-- Playback continues when the screen turns off, locks, or you switch apps.
-- On incoming phone calls (`AUDIOFOCUS_LOSS_TRANSIENT`), local audio pauses cleanly without disrupting other phones, and automatically resyncs to the live host timeline when the call ends.
-- **Recommended**: Open **Settings & Diagnostics → Background Playback Battery Optimization → Configure** and allow unrestricted battery usage—especially on Xiaomi, Oppo, Realme, Vivo, Huawei, or Samsung phones—so the OS does not kill sync in the background.
-
----
-
-## 13. Network & Sync Diagnostics (Advanced)
-
-Technical telemetry is hidden from normal screens by default. To inspect real-time engine metrics:
-
-1. Open **Settings & Diagnostics** (from Home gear icon or **Options (⋮) → Settings & Debug**).
-2. Toggle **Show Network & Sync Debug Telemetry** ON.
-3. View live **Clock Offset**, **Best / Median RTT**, **Sync Uncertainty (±ms)**, **Measured Drift (ms)**, **Playback Speed**, **Hard Seeks**, **Buffer Health**, **Audio Output Route**, **STA/AP Concurrency**, and **Recent Engine Events**.
+### 4.6 User Roles & Participant Management
+- **Description**: Server-enforced permission tiers (**OWNER**, **PRIMARY_HOST**, **CO_HOST**, **DJ**, **LISTENER**) visible and manageable from the **Participants** screen.
+- **Purpose**: Prevents unauthorized listeners from skipping songs or hijacking a classroom/party playlist while letting trusted friends co-DJ.
+- **Role Abilities**:
+  - **OWNER**: Full control—manage playback/queue, assign or revoke any role, remove devices, and enforce policies.
+  - **PRIMARY_HOST**: Controls playback/queue, promotes or demotes `CO_HOST`/`DJ`/`LISTENER`, and removes non-Owner devices.
+  - **CO_HOST**: Controls playback/queue and participates in management.
+  - **DJ**: Adds songs, skips, pauses/resumes, seeks, and reorders the queue (if enabled by session policy).
+  - **LISTENER**: Listens, adjusts own local volume and Bluetooth calibration, suggests songs (if enabled), and can request Host privileges (if enabled).
+- **Setup**: Tap the **Participants** group icon (top-right of **Now Playing**). As Owner or Primary Host, tap **Change Role** on any device to promote/demote it, or tap **Remove** to disconnect it.
 
 ---
 
-## 14. Troubleshooting & Additional Documentation
+### 4.7 Host Requests, Majority Voting & Automatic Host Takeover
+- **Description**: Democratic in-session voting system for participants to request Host control, plus automatic fallback election if the Primary Host disconnects.
+- **Purpose**: Lets groups hand off DJ/Host control smoothly without restarting the current song or tearing down the session.
+- **Setup & Rules**:
+  1. Tap **Request to become Host** near the bottom of **Now Playing** (when voting is enabled).
+  2. Other eligible connected phones receive both an **in-app voting card** and a **system notification with Accept / Reject buttons** showing live votes (e.g., *"4 of 7 participants accepted."*).
+  3. **>50% Accept** promotes the requester to Primary Host (previous Host becomes Co-Host); **majority Reject** or **30-second timeout** rejects the request and places the requester on a **60-second cooldown**.
+  4. In **2-device** sessions, the existing Host approves or rejects directly.
+  5. If the Primary Host disconnects unexpectedly, SyncNada automatically elects an eligible replacement (`OWNER` → `CO_HOST` → `DJ` → `LISTENER`) while keeping music playing.
 
-- **Phones say "No Internet" on Hotspot**: Normal for offline sessions—tap *Stay connected* if Android prompts.
-- **Can't see songs in Device Music**: Grant Media/Audio permission when prompted, tap **Rescan Device**, or tap **Browse Files** to pick songs via Android's file picker.
-- **Audio drifts slightly on Bluetooth**: Open **Audio Calibration**, turn on the **Click-Track Alignment Test**, and increase the `+ms` offset until clicks line up with the host phone speaker.
+---
 
-For technical specifications and test plans, see:
-- [ARCHITECTURE.md](ARCHITECTURE.md)
-- [PROTOCOL.md](PROTOCOL.md)
-- [SYNC_ENGINE.md](SYNC_ENGINE.md)
-- [PERMISSIONS.md](PERMISSIONS.md)
-- [RELAY_MODE.md](RELAY_MODE.md)
-- [TESTING.md](TESTING.md)
-- [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md)
+### 4.8 Consent-Based Remote Volume Control
+- **Description**: Opt-in remote volume control enforced independently by each receiving phone.
+- **Purpose**: Useful in classrooms or group speakers when listeners want the Host to balance loudness, while strictly protecting everyone's privacy and hearing safety.
+- **Setup**:
+  1. Choose your consent level on **Join Session**, or anytime via **Options (⋮) → Volume Permissions**:
+     - **Don't allow** *(default)*: Blocks all remote volume commands.
+     - **Allow lower-only control**: Host can reduce your app volume, never raise it.
+     - **Allow lower and raise control**: Set a **Maximum permitted volume** slider; commands above your limit are clamped.
+  2. When a controller adjusts your volume, SyncNada smoothly ramps gain over ~300 ms and shows a **"Volume set by host"** banner with a one-tap **"Take back control"** button.
+  3. Permission clears automatically if you revoke it, leave the session, or a new Host takes over.
+  4. For controllers: open **Participants** and drag the **Remote Vol** slider on any device that has granted consent.
+
+---
+
+### 4.9 Bluetooth & Audio Output Calibration
+- **Description**: Local per-device latency offset (`-300 ms` to `+500 ms` in `5 ms` steps) paired with an audible **1 kHz Click-Track Alignment Test**.
+- **Purpose**: Compensates for Bluetooth headphone/speaker hardware delays so wireless audio lines up with phone speakers or wired earphones. Calibration is strictly private/local and cannot be changed remotely.
+- **Setup**:
+  1. Connect your wired earphones, Bluetooth earbuds, or Bluetooth speaker (or use the phone speaker).
+  2. Open **Options (⋮) → Audio Calibration** (or the tune icon on **Home**). Verify your detected device name at the top.
+  3. Turn **Click-Track Alignment Test** **ON** on both the Host phone (speaker) and your phone (earphones/Bluetooth).
+  4. Use the slider or **-5 ms / +5 ms** buttons until the clicks align:
+     - Move **positive (`+`)** if your Bluetooth audio sounds late/behind the Host speaker.
+     - Move **negative (`-`)** if your device sounds early/ahead.
+  5. Turn **Click-Track Alignment Test** **OFF**. Your offset saves automatically under **Saved Output Profiles** and re-applies whenever that same output device reconnects.
+
+---
+
+### 4.10 Relay Mode (Extending Beyond One Hotspot)
+- **Description**: Tree-based forwarding mode (up to **3 levels** deep, **6 child devices per relay**) that forwards sync timing, playback commands, and cached songs to child phones.
+- **Purpose**: Allows large gatherings or classrooms to scale beyond a single phone hotspot's Wi-Fi client limit when hardware supports it.
+- **Setup**:
+  1. Ensure **Enable Relay Mode** is turned ON when creating the session.
+  2. On a connected participant phone, open **Options (⋮) → Settings & Debug** and tap **Enable** on **Relay Node Mode**.
+  3. SyncNada checks real Android hardware/OS support (`STA/AP concurrency` and `Wi-Fi Direct`) and only activates relay mode if the device supports it.
+  4. View each device's **Relay Depth** on the **Participants** screen. If a relay disconnects, children keep playing using their clock estimate and attempt to reconnect to another parent.
+
+---
+
+### 4.11 Background Playback, Phone Call Handling & Battery Settings
+- **Description**: Android Media Foreground Service with wake lock, Wi-Fi lock, lock-screen media notification controls (**Previous / Play-Pause / Next**), and Audio Focus interruption recovery.
+- **Purpose**: Keeps music synchronized when screens turn off, phones go into pockets, or an incoming phone call arrives.
+- **Setup**:
+  - Starts automatically whenever you host or join a session.
+  - On an incoming phone call, your phone pauses locally without interrupting other phones, then automatically resyncs to the live host track position when the call ends.
+  - Tap **Settings & Diagnostics → Background Playback Battery Optimization → Configure** and allow unrestricted background usage on aggressive battery-saving phones (Xiaomi, Oppo, Realme, Vivo, Huawei, Samsung).
+
+---
+
+### 4.12 Network & Sync Diagnostics (Hidden Advanced Telemetry)
+- **Description**: Live technical readouts for clock offset, RTT, measured playback drift, playback speed correction, hard seeks, buffer health, relay capability, and recent engine events.
+- **Purpose**: Kept hidden from everyday listeners to keep the player simple, while giving hosts or testers exact synchronization measurements.
+- **Setup**: Open **Settings & Diagnostics** (Home gear icon or **Options (⋮) → Settings & Debug**) and toggle **Show Network & Sync Debug Telemetry** **ON**.
+
+---
+
+## 5. Quick Troubleshooting
+
+| Issue | Fix |
+| :--- | :--- |
+| **Android warns "Hotspot has no internet"** | Tap **Stay connected**. SyncNada binds sockets to the local Wi-Fi network automatically. |
+| **No songs appear in Device Music** | Grant **Music and audio** permission, tap **Rescan Device**, or tap **Browse Files** to pick tracks from any folder. |
+| **Bluetooth earbuds sound slightly behind speakers** | Open **Audio Calibration**, enable **Click-Track Alignment Test**, and increase `+ms` (typically `+100 ms` to `+250 ms` depending on codec). |
+| **Music stops when screen locks after a few minutes** | Open **Settings → Background Playback Battery Optimization → Configure** and set SyncNada to **Unrestricted**. |
+| **Phone cannot join via Nearby Sessions** | Verify all phones are on the same hotspot/Wi-Fi, enter the **Host IP + 6-digit PIN** manually, or scan the Host's **QR Code**. |
