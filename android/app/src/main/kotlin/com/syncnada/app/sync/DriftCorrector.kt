@@ -13,9 +13,9 @@ sealed class DriftAction {
  * and chooses deadband, gradual pitch-preserving resampling, or hard seek above safety threshold.
  */
 class DriftCorrector(
-    val deadbandMs: Double = 4.0,
-    val hardSeekThresholdMs: Double = 80.0,
-    val maxSpeedAdjustment: Float = 0.018f
+    val deadbandMs: Double = 12.0,
+    val hardSeekThresholdMs: Double = 200.0,
+    val maxSpeedAdjustment: Float = 0.015f
 ) {
     fun evaluate(
         expectedHostTrackPositionMs: Long,

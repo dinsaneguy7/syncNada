@@ -635,7 +635,7 @@ class SyncNadaEngine private constructor(private val appContext: Context) {
             val track = snap.queue.firstOrNull { it.trackId == trackId }
             val countdownMs = when {
                 state != PlaybackState.PLAYING -> 80L
-                track != null && cacheManager.getCachedFile(track.sha256) != null -> 350L
+                track != null && cacheManager.getCachedFile(track.sha256) != null -> 500L
                 else -> 1_200L
             }
             val scheduledStart = hostNow + countdownMs * 1_000_000L
@@ -1234,7 +1234,7 @@ class SyncNadaEngine private constructor(private val appContext: Context) {
                 val repeat = if (json.has("repeatMode")) RepeatMode.fromString(json.optString("repeatMode")) else snap.repeatMode
 
                 val track = snap.queue.firstOrNull { it.trackId == trackId }
-                val countdownMs = if (track != null && cacheManager.getCachedFile(track.sha256) != null) 350L else 1200L
+                val countdownMs = if (track != null && cacheManager.getCachedFile(track.sha256) != null) 500L else 1200L
                 val env = PlaybackCommandEnvelope(
                     sessionId = snap.sessionId,
                     sessionEpoch = snap.sessionEpoch,

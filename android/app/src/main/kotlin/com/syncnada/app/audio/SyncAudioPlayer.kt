@@ -17,6 +17,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.File
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.sin
 
 data class PlaybackTelemetry(
@@ -78,6 +79,9 @@ class SyncAudioPlayer(
     private var basePlayheadMs: Long = 0L
 
     @Volatile
+    private var baselineFrameOffset: Long = 0L
+
+    @Volatile
     private var framesWrittenTotal: Long = 0L
 
     @Volatile
@@ -96,7 +100,16 @@ class SyncAudioPlayer(
     private var hardSeeksCount: Int = 0
 
     @Volatile
-    private var pendingNextTrack: Triple<String, File, Long>? = null // trackId, file, scheduledHostStartNanos
+    private var playbackStartedWallMs: Long = 0L
+
+    @Volatile
+    private var lastHardSeekWallMs: Long = 0L
+
+    @Volatile
+    private var lastSpeedChangeWallMs: Long = 0L
+
+    @Volatile
+    private var pendingNextTrack: Triple<String, File, Long>? = null
 
     var onTrackCompleted: ((String) -> Unit)? = null
     var onTelemetry: ((PlaybackTelemetry) -> Unit)? = null
@@ -124,9 +137,6 @@ class SyncAudioPlayer(
         }
     }
 
-    /**
-     * Stages the next track before the current track completes for gapless scheduled transition.
-     */
     fun stageNextTrack(trackId: String, file: File, scheduledHostStartNanos: Long) {
         pendingNextTrack = Triple(trackId, file, scheduledHostStartNanos)
     }
@@ -135,11 +145,6 @@ class SyncAudioPlayer(
         pendingNextTrack = null
     }
 
-    /**
-     * Schedules playback of [file] at an exact future host-time timestamp [scheduledHostStartNanos]
-     * starting at [startPositionMs]. If [scheduledHostStartNanos] is already in the past (e.g., late join),
-     * computes exact live offset and begins cleanly.
-     */
     fun playAtHostTime(
         trackId: String,
         file: File,
@@ -156,12 +161,12 @@ class SyncAudioPlayer(
         isPlaying = true
 
         playbackJob = scope.launch {
+            runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO) }
             val nowHostNanos = clockSync.hostTimeFromLocal(clockProvider.elapsedRealtimeNanos())
             var effectiveStartPosMs = startPositionMs
             var waitNanos = scheduledHostStartNanos - nowHostNanos
 
             if (waitNanos < 0L) {
-                // Late join or command arrived slightly past countdown: advance start position to live timeline.
                 val elapsedMs = (-waitNanos) / 1_000_000L
                 effectiveStartPosMs = (startPositionMs + elapsedMs + calibrationOffsetMs).coerceAtLeast(0L)
                 waitNanos = 0L
@@ -174,7 +179,7 @@ class SyncAudioPlayer(
             }
 
             val dec = AudioDecoder()
-            val fmt = try {
+            var fmt = try {
                 dec.open(file, effectiveStartPosMs)
             } catch (_: Throwable) {
                 dec.close()
@@ -188,39 +193,53 @@ class SyncAudioPlayer(
                 currentTrackDurationMs = fmt.durationUs / 1000L
             }
 
-            val track = createAudioTrack(fmt.sampleRate, fmt.channelCount)
-            synchronized(trackLock) {
-                audioTrack = track
-                framesWrittenTotal = 0L
-                basePlayheadMs = effectiveStartPosMs
-                currentSpeed = 1.0f
-                track.setVolume(localAppVolume)
-            }
-
-            // Pre-decode first few frames before scheduled countdown fires so audio starts on the dot.
+            // Pre-decode initial PCM frames so any INFO_OUTPUT_FORMAT_CHANGED resolves BEFORE AudioTrack starts!
             val preBuffer = ArrayList<ByteArray>()
             var preBytes = 0
-            val targetPreBytes = fmt.sampleRate * fmt.channelCount * 2 / 10 // ~100ms
-            while (preBytes < targetPreBytes && isActive) {
-                val chunk = dec.readNextPcmChunk(5_000L) ?: break
+            var warmupRetries = 0
+            val targetPreBytes = fmt.sampleRate * fmt.channelCount * 2 / 8 // ~125ms
+            while (preBytes < targetPreBytes && isActive && warmupRetries < 25) {
+                val chunk = dec.readNextPcmChunk(10_000L) ?: break
                 if (chunk.first.isNotEmpty()) {
                     preBuffer.add(chunk.first)
                     preBytes += chunk.first.size
                     if (chunk.second >= 0L && preBuffer.size == 1) {
-                        basePlayheadMs = chunk.second / 1000L
+                        basePlayheadMs = (chunk.second / 1000L).coerceAtLeast(0L)
                     }
+                    fmt = dec.format
                 } else {
-                    break
+                    warmupRetries++
                 }
             }
+            currentSampleRate = fmt.sampleRate
+            currentChannels = fmt.channelCount
 
-            if (waitNanos > 2_000_000L) {
-                val waitMs = (waitNanos / 1_000_000L) - 2L
-                if (waitMs > 0L) delay(waitMs)
+            var track = createAudioTrack(fmt.sampleRate, fmt.channelCount)
+            synchronized(trackLock) {
+                audioTrack = track
+                framesWrittenTotal = 0L
+                baselineFrameOffset = 0L
+                if (preBuffer.isEmpty()) {
+                    basePlayheadMs = effectiveStartPosMs
+                }
+                currentSpeed = 1.0f
+                track.setVolume(localAppVolume)
+            }
+
+            // Write pre-decoded frames BEFORE countdown so track.play() fires instantaneously!
+            for (buf in preBuffer) {
+                writePcm(track, buf, fmt.channelCount)
+            }
+
+            if (waitNanos > 0L) {
                 val targetLocalNanos = clockSync.localTimeFromHost(scheduledHostStartNanos)
-                while (clockProvider.elapsedRealtimeNanos() < targetLocalNanos && isActive) {
-                    // Tight sub-2ms busy-yield for crisp speaker alignment.
-                    Thread.yield()
+                val remainingNanos = targetLocalNanos - clockProvider.elapsedRealtimeNanos()
+                if (remainingNanos > 2_000_000L) {
+                    val waitMs = (remainingNanos / 1_000_000L) - 2L
+                    if (waitMs > 0L) delay(waitMs)
+                    while (clockProvider.elapsedRealtimeNanos() < targetLocalNanos && isActive) {
+                        Thread.yield()
+                    }
                 }
             }
 
@@ -229,47 +248,59 @@ class SyncAudioPlayer(
                 return@launch
             }
 
+            val nowWall = System.currentTimeMillis()
+            playbackStartedWallMs = nowWall
+            lastHardSeekWallMs = nowWall
+
             synchronized(trackLock) {
                 track.play()
             }
 
-            for (buf in preBuffer) {
-                writePcm(track, buf, fmt.channelCount)
-            }
-
-            var lastDriftCheckMs = System.currentTimeMillis()
+            var lastDriftCheckMs = nowWall
             var lastTelemetryMs = 0L
 
             while (isActive && isPlaying) {
                 val chunk = dec.readNextPcmChunk(10_000L)
                 if (chunk == null) {
-                    // End of track reached — wait briefly for AudioTrack to drain and transition seamlessly.
-                    val remainingFrames = (framesWrittenTotal - queryPlaybackHeadFrames(track)).coerceAtLeast(0L)
-                    val drainMs = ((remainingFrames * 1000L) / fmt.sampleRate).coerceIn(0L, 400L)
+                    val remainingFrames = (framesWrittenTotal - queryRawPlaybackHeadFrames(track)).coerceAtLeast(0L)
+                    val drainMs = ((remainingFrames * 1000L) / currentSampleRate.coerceAtLeast(8000)).coerceIn(0L, 400L)
                     if (drainMs > 0L) delay(drainMs)
 
-                    val staged = pendingNextTrack
-                    if (staged != null) {
-                        pendingNextTrack = null
-                        val nextHostNow = clockSync.hostTimeFromLocal(clockProvider.elapsedRealtimeNanos())
-                        val nextStart = if (staged.third > nextHostNow) staged.third else nextHostNow + 50_000_000L
-                        onTrackCompleted?.invoke(trackId)
-                        // Coordinator or staged handoff takes over immediately.
-                    } else {
-                        isPlaying = false
-                        onTrackCompleted?.invoke(trackId)
-                    }
+                    pendingNextTrack = null
+                    isPlaying = false
+                    onTrackCompleted?.invoke(trackId)
                     break
                 }
 
+                // If codec changed output sampleRate/channelCount mid-stream, recreate AudioTrack cleanly.
+                val latestFmt = dec.format
+                if (latestFmt.sampleRate != currentSampleRate || latestFmt.channelCount != currentChannels) {
+                    val currentPos = measureActualTrackPositionMs(track)
+                    currentSampleRate = latestFmt.sampleRate
+                    currentChannels = latestFmt.channelCount
+                    val newTrack = createAudioTrack(currentSampleRate, currentChannels)
+                    synchronized(trackLock) {
+                        runCatching { track.stop() }
+                        runCatching { track.release() }
+                        track = newTrack
+                        audioTrack = newTrack
+                        framesWrittenTotal = 0L
+                        baselineFrameOffset = 0L
+                        basePlayheadMs = currentPos
+                        currentSpeed = 1.0f
+                        newTrack.setVolume(localAppVolume)
+                        newTrack.play()
+                    }
+                }
+
                 if (chunk.first.isNotEmpty()) {
-                    writePcm(track, chunk.first, fmt.channelCount)
+                    writePcm(track, chunk.first, currentChannels)
                 }
 
                 val nowWallMs = System.currentTimeMillis()
-                if (nowWallMs - lastDriftCheckMs >= 150L) {
+                if (nowWallMs - lastDriftCheckMs >= 400L) {
                     lastDriftCheckMs = nowWallMs
-                    evaluateAndCorrectDrift(track, dec)
+                    track = evaluateAndCorrectDrift(track, dec, nowWallMs)
                 }
 
                 if (nowWallMs - lastTelemetryMs >= 200L) {
@@ -335,7 +366,14 @@ class SyncAudioPlayer(
         decoder = null
     }
 
-    private fun evaluateAndCorrectDrift(track: AudioTrack, dec: AudioDecoder) {
+    private fun evaluateAndCorrectDrift(track: AudioTrack, dec: AudioDecoder, nowWallMs: Long): AudioTrack {
+        // Give AudioFlinger / DSP pipeline 1500ms after startup or seek before evaluating drift.
+        if (nowWallMs - playbackStartedWallMs < 1500L) return track
+        if (nowWallMs - lastHardSeekWallMs < 2500L) return track
+
+        val rawFrames = queryRawPlaybackHeadFrames(track)
+        if (rawFrames <= baselineFrameOffset) return track
+
         val nowHostNanos = clockSync.hostTimeFromLocal(clockProvider.elapsedRealtimeNanos())
         val elapsedSinceAnchorMs = ((nowHostNanos - anchorHostTimeNanos) / 1_000_000L).coerceAtLeast(0L)
         val expectedPosMs = anchorTrackPosMs + elapsedSinceAnchorMs
@@ -345,33 +383,58 @@ class SyncAudioPlayer(
             is DriftAction.None -> {
                 lastDriftMs = action.driftMs
                 if (currentSpeed != 1.0f) {
-                    applyPlaybackSpeed(track, 1.0f)
+                    applyPlaybackSpeed(track, 1.0f, nowWallMs)
                 }
             }
             is DriftAction.AdjustSpeed -> {
                 lastDriftMs = action.driftMs
-                applyPlaybackSpeed(track, action.speed)
+                applyPlaybackSpeed(track, action.speed, nowWallMs)
             }
             is DriftAction.HardSeek -> {
                 lastDriftMs = action.driftMs
+                lastHardSeekWallMs = nowWallMs
                 hardSeeksCount++
-                synchronized(trackLock) {
-                    runCatching {
-                        track.pause()
-                        track.flush()
-                        dec.seekTo(action.targetPositionMs)
-                        framesWrittenTotal = 0L
-                        basePlayheadMs = action.targetPositionMs
-                        applyPlaybackSpeed(track, 1.0f)
-                        track.play()
+                // Recreate AudioTrack cleanly so framePosition is guaranteed to reset to 0 on all HALs.
+                dec.seekTo(action.targetPositionMs)
+                val seekPreBuffer = ArrayList<ByteArray>()
+                var seekBytes = 0
+                var retries = 0
+                while (seekBytes < 8192 && retries < 15) {
+                    val c = dec.readNextPcmChunk(5_000L) ?: break
+                    if (c.first.isNotEmpty()) {
+                        seekPreBuffer.add(c.first)
+                        seekBytes += c.first.size
+                    } else {
+                        retries++
                     }
                 }
+                val freshTrack = createAudioTrack(currentSampleRate, currentChannels)
+                synchronized(trackLock) {
+                    runCatching { track.stop() }
+                    runCatching { track.release() }
+                    audioTrack = freshTrack
+                    framesWrittenTotal = 0L
+                    baselineFrameOffset = 0L
+                    basePlayheadMs = action.targetPositionMs
+                    currentSpeed = 1.0f
+                    freshTrack.setVolume(localAppVolume)
+                }
+                for (b in seekPreBuffer) {
+                    writePcm(freshTrack, b, currentChannels)
+                }
+                synchronized(trackLock) {
+                    freshTrack.play()
+                }
+                return freshTrack
             }
         }
+        return track
     }
 
-    private fun applyPlaybackSpeed(track: AudioTrack, speed: Float) {
-        if (kotlin.math.abs(speed - currentSpeed) < 0.0008f) return
+    private fun applyPlaybackSpeed(track: AudioTrack, speed: Float, nowWallMs: Long) {
+        if (abs(speed - currentSpeed) < 0.004f) return
+        if (speed != 1.0f && nowWallMs - lastSpeedChangeWallMs < 600L) return
+        lastSpeedChangeWallMs = nowWallMs
         currentSpeed = speed
         runCatching {
             val params = PlaybackParams().setSpeed(speed).setPitch(1.0f)
@@ -401,15 +464,25 @@ class SyncAudioPlayer(
     }
 
     private fun measureActualTrackPositionMs(track: AudioTrack): Long {
-        val playedFrames = queryPlaybackHeadFrames(track)
+        val playedFrames = (queryInterpolatedPlaybackHeadFrames(track) - baselineFrameOffset).coerceAtLeast(0L)
         val playedMs = (playedFrames * 1000L) / currentSampleRate.coerceAtLeast(8000)
         return basePlayheadMs + playedMs
     }
 
-    private fun queryPlaybackHeadFrames(track: AudioTrack): Long {
+    private fun queryRawPlaybackHeadFrames(track: AudioTrack): Long {
         val ts = AudioTimestamp()
-        if (track.getTimestamp(ts)) {
+        if (track.getTimestamp(ts) && ts.framePosition > 0L) {
             return ts.framePosition
+        }
+        return track.playbackHeadPosition.toLong() and 0xFFFFFFFFL
+    }
+
+    private fun queryInterpolatedPlaybackHeadFrames(track: AudioTrack): Long {
+        val ts = AudioTimestamp()
+        if (track.getTimestamp(ts) && ts.framePosition > 0L) {
+            val deltaNanos = (System.nanoTime() - ts.nanoTime).coerceIn(0L, 500_000_000L)
+            val extraFrames = (deltaNanos * currentSampleRate.toLong()) / 1_000_000_000L
+            return ts.framePosition + extraFrames
         }
         return track.playbackHeadPosition.toLong() and 0xFFFFFFFFL
     }
@@ -440,15 +513,11 @@ class SyncAudioPlayer(
                     .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
                     .build()
             )
-            .setBufferSizeInBytes(minBuf * 2)
+            .setBufferSizeInBytes(minBuf * 4)
             .setTransferMode(AudioTrack.MODE_STREAM)
             .build()
     }
 
-    /**
-     * Generates a crisp 1000 Hz metronome click every 500 ms aligned to the host timeline
-     * for Bluetooth and speaker output latency calibration.
-     */
     fun startClickTrack() {
         stopClickTrack()
         clickJob = scope.launch {
@@ -457,8 +526,7 @@ class SyncAudioPlayer(
             track.setVolume(localAppVolume)
             track.play()
 
-            val clickSamples = sr / 40 // 25 ms click burst
-            val silenceSamples = (sr / 2) - clickSamples // 475 ms silence = 500 ms beat
+            val clickSamples = sr / 40
             val beatBuf = ShortArray(sr / 2)
             for (i in 0 until clickSamples) {
                 val env = 1.0 - (i.toDouble() / clickSamples)
@@ -468,7 +536,6 @@ class SyncAudioPlayer(
                 beatBuf[i] = 0
             }
 
-            // Align first beat to next 500ms boundary in calibrated host time
             val periodNs = 500_000_000L
             val hostNow = clockSync.hostTimeFromLocal(clockProvider.elapsedRealtimeNanos())
             val nextBeatHost = ((hostNow / periodNs) + 1L) * periodNs - (calibrationOffsetMs * 1_000_000L)
