@@ -61,13 +61,15 @@ class VolumeConsentAndRelayTest {
         assertEquals(2, p1.depth)
         assertEquals(10.0, p1.accumulatedUncertaintyMs, 0.01)
 
-        // Depth 3 exceeds maxRelayDepth=2 when trying to attach under p1 or full relays
+        // Depth 2 slots: relayA (2) and relayB (2) can hold p1, p2, p3, p4
         val p2 = topo.attachDevice("p2", "Phone 2", null, relayCapable = false, null, 3.0)
         val p3 = topo.attachDevice("p3", "Phone 3", null, relayCapable = false, null, 3.0)
+        val p4 = topo.attachDevice("p4", "Phone 4", null, relayCapable = false, null, 3.0)
         assertNotNull(p2)
         assertNotNull(p3)
-        // Now root (2), relayA (2), relayB (2) are all full -> next device cannot attach
-        val overflow = topo.attachDevice("p4", "Phone 4", null, relayCapable = false, null, 3.0)
+        assertNotNull(p4)
+        // Now root (2/2), relayA (2/2), relayB (2/2) are all full -> p5 cannot attach
+        val overflow = topo.attachDevice("p5", "Phone 5", null, relayCapable = false, null, 3.0)
         assertNull(overflow)
 
         // Disconnect relayA -> p1 and p2 are reassigned to relayB or returned cleanly
