@@ -143,6 +143,18 @@ class SyncNadaEngine private constructor(private val appContext: Context) {
     private val pendingPingT1 = ConcurrentHashMap<Int, Long>()
     private var pingSeq = 0
 
+    @Volatile
+    private var cachedNetworkStatus = networkHelper.inspectStatus()
+
+    @Volatile
+    private var lastNetworkInspectMs = 0L
+
+    @Volatile
+    private var lastNotifiedKey: String = ""
+
+    @Volatile
+    private var lastArtworkSentTrackId: String? = null
+
     var onUiEvent: ((JSONObject) -> Unit)? = null
 
     init {
@@ -157,7 +169,7 @@ class SyncNadaEngine private constructor(private val appContext: Context) {
         audioPlayer.onTelemetry = { telemetry ->
             lastTelemetry = telemetry
             updateForegroundNotification()
-            emitStateToUi()
+            emitStateToUi(telemetryOnly = true)
         }
 
         audioPlayer.onTrackCompleted = { completedTrackId ->
@@ -456,7 +468,7 @@ class SyncNadaEngine private constructor(private val appContext: Context) {
                     }
 
                     imported++
-                    val shouldBroadcastNow = (imported == 1 || imported == total || imported % 5 == 0)
+                    val shouldBroadcastNow = (imported <= 2 || imported % 10 == 0 || imported == total)
                     if (isCoordinator) {
                         coordinatorAddTrack(track, broadcastNow = shouldBroadcastNow)
                     } else {
@@ -474,6 +486,9 @@ class SyncNadaEngine private constructor(private val appContext: Context) {
                         } else {
                             addEventLog("Failed to upload ${track.title} to coordinator")
                         }
+                    }
+                    if (imported >= 2) {
+                        delay(25L)
                     }
                 }.onFailure { err ->
                     addEventLog("Failed to import track: ${err.message}")
@@ -1726,8 +1741,12 @@ class SyncNadaEngine private constructor(private val appContext: Context) {
     private fun updateForegroundNotification() {
         val snap = sessionSnapshot ?: return
         val track = snap.queue.firstOrNull { it.trackId == snap.currentTrackId }
+        val connectedCount = snap.participants.count { it.connected }
+        val key = "${snap.currentTrackId}|${snap.playbackState}|$connectedCount"
+        if (key == lastNotifiedKey) return
+        lastNotifiedKey = key
         val title = track?.title ?: snap.sessionName
-        val sub = if (track != null) "${track.artist} • ${snap.participants.count { it.connected }} devices" else "${snap.participants.count { it.connected }} connected"
+        val sub = if (track != null) "${track.artist} • $connectedCount devices" else "$connectedCount connected"
         val intent = Intent(appContext, SyncNadaService::class.java).apply {
             action = SyncNadaService.ACTION_UPDATE_METADATA
             putExtra(SyncNadaService.EXTRA_TITLE, title)
@@ -1753,12 +1772,23 @@ class SyncNadaEngine private constructor(private val appContext: Context) {
         runCatching { appContext.startService(intent) }
     }
 
-    fun buildFullStateJson(voteJson: JSONObject? = null): JSONObject {
-        val net = networkHelper.inspectStatus()
+    fun buildFullStateJson(voteJson: JSONObject? = null, telemetryOnly: Boolean = false): JSONObject {
+        val nowWallMs = System.currentTimeMillis()
+        if (!telemetryOnly || nowWallMs - lastNetworkInspectMs >= 5000L) {
+            cachedNetworkStatus = networkHelper.inspectStatus()
+            lastNetworkInspectMs = nowWallMs
+        }
+        val net = cachedNetworkStatus
         val cal = outputMonitor.activeProfile.value
         val est = clockSync.currentEstimate
         val snap = sessionSnapshot
         val consent = volumeConsent.currentGrant
+
+        val currentTrackId = snap?.currentTrackId
+        val shouldIncludeArtwork = !telemetryOnly || currentTrackId != lastArtworkSentTrackId
+        if (shouldIncludeArtwork) {
+            lastArtworkSentTrackId = currentTrackId
+        }
 
         val activeVoteObj = voteJson ?: votingManager.activeVote?.let { v ->
             JSONObject().apply {
@@ -1786,7 +1816,9 @@ class SyncNadaEngine private constructor(private val appContext: Context) {
             put("qrPayload", snap?.let { buildQrPayload(it).toString() })
             put("session", snap?.toJson())
             put("activeVote", activeVoteObj)
-            put("artworkBase64", snap?.currentTrackId?.let { artworkCache[it] })
+            if (shouldIncludeArtwork) {
+                put("artworkBase64", currentTrackId?.let { artworkCache[it] })
+            }
 
             put("telemetry", JSONObject().apply {
                 put("trackId", lastTelemetry.trackId)
@@ -1874,7 +1906,7 @@ class SyncNadaEngine private constructor(private val appContext: Context) {
         emitStateToUi()
     }
 
-    fun emitStateToUi(voteJson: JSONObject? = null) {
-        onUiEvent?.invoke(buildFullStateJson(voteJson))
+    fun emitStateToUi(voteJson: JSONObject? = null, telemetryOnly: Boolean = false) {
+        onUiEvent?.invoke(buildFullStateJson(voteJson, telemetryOnly))
     }
 }

@@ -50,7 +50,39 @@ class _SyncNadaAppState extends State<SyncNadaApp> {
 
     _sub = widget.bridge.stateStream.listen((next) {
       if (!mounted) return;
-      _stateNotifier.value = next;
+      final prev = _stateNotifier.value;
+      final prevTrackId = prev.session?.currentTrackId;
+      final nextTrackId = next.session?.currentTrackId;
+      final effectiveState = (next.artworkBase64 == null &&
+              nextTrackId != null &&
+              nextTrackId == prevTrackId &&
+              prev.artworkBase64 != null)
+          ? SyncNadaAppState(
+              deviceId: next.deviceId,
+              deviceName: next.deviceName,
+              isCoordinator: next.isCoordinator,
+              isRelayActive: next.isRelayActive,
+              connectionStatus: next.connectionStatus,
+              hostIp: next.hostIp,
+              wsPort: next.wsPort,
+              httpPort: next.httpPort,
+              notice: next.notice,
+              qrPayload: next.qrPayload,
+              artworkBase64: prev.artworkBase64,
+              session: next.session,
+              activeVote: next.activeVote,
+              telemetry: next.telemetry,
+              clock: next.clock,
+              calibration: next.calibration,
+              volume: next.volume,
+              network: next.network,
+              discoveredSessions: next.discoveredSessions,
+              downloads: next.downloads,
+              recentSessions: next.recentSessions,
+              eventLog: next.eventLog,
+            )
+          : next;
+      _stateNotifier.value = effectiveState;
       final notice = next.notice;
       if (notice != null && notice.isNotEmpty && notice != _lastNotice) {
         _lastNotice = notice;
