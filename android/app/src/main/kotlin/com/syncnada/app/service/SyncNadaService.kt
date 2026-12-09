@@ -88,16 +88,18 @@ class SyncNadaService : Service() {
         val action = intent?.action ?: ACTION_START_SESSION
         when (action) {
             ACTION_START_SESSION -> {
-                acquireLocks()
-                requestAudioFocus()
+                runCatching { acquireLocks() }
+                runCatching { requestAudioFocus() }
                 val notification = buildPlaybackNotification("SyncNada Session Active", "Ready to play", false)
-                startForegroundCompat(notification)
+                runCatching { startForegroundCompat(notification) }
             }
             ACTION_UPDATE_METADATA -> {
                 val title = intent?.getStringExtra(EXTRA_TITLE) ?: "SyncNada"
                 val sub = intent?.getStringExtra(EXTRA_SUBTITLE) ?: "Synchronized Audio"
                 val playing = intent?.getBooleanExtra(EXTRA_IS_PLAYING, false) ?: false
-                notificationManager.notify(NOTIFICATION_ID_PLAYBACK, buildPlaybackNotification(title, sub, playing))
+                runCatching {
+                    notificationManager.notify(NOTIFICATION_ID_PLAYBACK, buildPlaybackNotification(title, sub, playing))
+                }
             }
             ACTION_TOGGLE_PLAY -> SyncNadaEngine.getInstanceOrNull()?.togglePlayPauseFromNotification()
             ACTION_NEXT -> SyncNadaEngine.getInstanceOrNull()?.nextTrackFromNotification()
@@ -141,14 +143,7 @@ class SyncNadaService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     private fun startForegroundCompat(notification: Notification) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(
-                NOTIFICATION_ID_PLAYBACK,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK or
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
-            )
-        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(
                 NOTIFICATION_ID_PLAYBACK,
                 notification,
@@ -195,7 +190,7 @@ class SyncNadaService : Service() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
 
-        return NotificationCompat.Builder(this, CHANNEL_PLAYBACK)
+        val builder = NotificationCompat.Builder(this, CHANNEL_PLAYBACK)
             .setSmallIcon(android.R.drawable.ic_media_play)
             .setContentTitle(title)
             .setContentText(subtitle)
@@ -209,11 +204,13 @@ class SyncNadaService : Service() {
                 actionPending(ACTION_TOGGLE_PLAY, 2)
             )
             .addAction(android.R.drawable.ic_media_next, "Next", actionPending(ACTION_NEXT, 3))
-            .setStyle(
+        runCatching {
+            builder.setStyle(
                 androidx.media.app.NotificationCompat.MediaStyle()
                     .setShowActionsInCompactView(0, 1, 2)
             )
-            .build()
+        }
+        return builder.build()
     }
 
     private fun buildVoteNotification(requester: String, progress: String): Notification {

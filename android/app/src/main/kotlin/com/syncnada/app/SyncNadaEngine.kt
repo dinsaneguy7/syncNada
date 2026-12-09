@@ -113,6 +113,9 @@ class SyncNadaEngine private constructor(private val appContext: Context) {
     private var isRelayActive = false
 
     @Volatile
+    private var serviceActive = false
+
+    @Volatile
     private var activeSessionToken: String = ""
 
     @Volatile
@@ -246,10 +249,14 @@ class SyncNadaEngine private constructor(private val appContext: Context) {
         relayTopology.clear()
         relayTopology.registerRoot(deviceId, deviceName, "ws://$currentHostIp:$wsPort")
 
-        nsdDiscovery.registerSession(sessionId, snapshot.sessionName, wsPort, httpPort, policy.mode.name, deviceName)
+        runCatching {
+            nsdDiscovery.registerSession(sessionId, snapshot.sessionName, wsPort, httpPort, policy.mode.name, deviceName)
+        }
         startForegroundService()
         startVoteMonitorLoop()
-        saveRecentSession(snapshot.sessionName, currentHostIp, wsPort, httpPort, pin)
+        runCatching {
+            saveRecentSession(snapshot.sessionName, currentHostIp, wsPort, httpPort, pin)
+        }
 
         connectionStatusText = "Hosting on $currentHostIp:$wsPort"
         addEventLog("Created session '${snapshot.sessionName}' (PIN $pin)")
@@ -325,7 +332,9 @@ class SyncNadaEngine private constructor(private val appContext: Context) {
         isCoordinator = false
         isRelayActive = false
         connectionStatusText = "Idle"
-        stopForegroundService()
+        if (serviceActive) {
+            stopForegroundService()
+        }
         emitStateToUi()
     }
 
@@ -1617,10 +1626,16 @@ class SyncNadaEngine private constructor(private val appContext: Context) {
         val intent = Intent(appContext, SyncNadaService::class.java).apply {
             action = SyncNadaService.ACTION_START_SESSION
         }
-        appContext.startForegroundService(intent)
+        runCatching {
+            appContext.startForegroundService(intent)
+            serviceActive = true
+        }.onFailure { err ->
+            addEventLog("Foreground service notice: ${err.message}")
+        }
     }
 
     private fun stopForegroundService() {
+        serviceActive = false
         val intent = Intent(appContext, SyncNadaService::class.java).apply {
             action = SyncNadaService.ACTION_STOP_SESSION
         }

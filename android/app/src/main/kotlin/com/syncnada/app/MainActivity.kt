@@ -23,6 +23,10 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import org.json.JSONObject
 
 class MainActivity : FlutterActivity() {
@@ -36,6 +40,7 @@ class MainActivity : FlutterActivity() {
     }
 
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private lateinit var engine: SyncNadaEngine
     private var eventSink: EventChannel.EventSink? = null
     private var pendingQrResult: MethodChannel.Result? = null
@@ -106,8 +111,15 @@ class MainActivity : FlutterActivity() {
                     allowSuggestions = allowSuggestions ?: base.allowSuggestions,
                     relayEnabled = relayEnabled ?: base.relayEnabled
                 )
-                val qr = engine.createSession(name, mode, policy)
-                result.success(qr.toString())
+                ioScope.launch {
+                    runCatching { engine.createSession(name, mode, policy) }
+                        .onSuccess { qr -> mainHandler.post { result.success(qr.toString()) } }
+                        .onFailure { err ->
+                            mainHandler.post {
+                                result.error("CREATE_SESSION_FAILED", err.message ?: "Unable to start session", null)
+                            }
+                        }
+                }
             }
 
             "joinSession" -> {
@@ -116,13 +128,22 @@ class MainActivity : FlutterActivity() {
                 val httpPort = call.argument<Int>("httpPort") ?: 8766
                 val pin = call.argument<String>("pin") ?: ""
                 val token = call.argument<String>("token")
-                engine.joinSession(hostIp, wsPort, httpPort, pin, token)
-                result.success(true)
+                ioScope.launch {
+                    runCatching { engine.joinSession(hostIp, wsPort, httpPort, pin, token) }
+                        .onSuccess { mainHandler.post { result.success(true) } }
+                        .onFailure { err ->
+                            mainHandler.post {
+                                result.error("JOIN_SESSION_FAILED", err.message ?: "Unable to join session", null)
+                            }
+                        }
+                }
             }
 
             "leaveSession" -> {
-                engine.leaveSession()
-                result.success(true)
+                ioScope.launch {
+                    runCatching { engine.leaveSession() }
+                    mainHandler.post { result.success(true) }
+                }
             }
 
             "startDiscovery" -> {

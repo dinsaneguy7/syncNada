@@ -17,10 +17,9 @@
         android:name="android.permission.ACCESS_FINE_LOCATION"
         android:maxSdkVersion="32" />
 
-    <!-- Foreground media & relay service + wake lock -->
+    <!-- Foreground media service + wake lock -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <!-- Notifications (media controls & host voting) -->
@@ -79,7 +78,7 @@
             android:name=".service.SyncNadaService"
             android:enabled="true"
             android:exported="false"
-            android:foregroundServiceType="mediaPlayback|connectedDevice" />
+            android:foregroundServiceType="mediaPlayback" />
 
         <receiver
             android:name=".service.SyncNadaNotificationReceiver"

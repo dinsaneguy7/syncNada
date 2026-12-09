@@ -22,6 +22,7 @@ class _CreateSessionScreenState extends State<CreateSessionScreen> {
   bool _allowHostVoting = true;
   bool _allowSuggestions = true;
   bool _relayEnabled = true;
+  bool _launching = false;
 
   @override
   void dispose() {
@@ -117,21 +118,34 @@ class _CreateSessionScreenState extends State<CreateSessionScreen> {
           ),
           const SizedBox(height: 24),
           FilledButton.icon(
-            onPressed: () async {
-              await widget.bridge.requestPermissions();
-              await widget.bridge.createSession(
-                sessionName: _nameController.text.trim().isEmpty
-                    ? 'SyncNada Session'
-                    : _nameController.text.trim(),
-                mode: _mode,
-                allowHostVoting: _allowHostVoting,
-                allowSuggestions: _allowSuggestions,
-                relayEnabled: _relayEnabled,
-              );
-              if (context.mounted) Navigator.of(context).pop();
-            },
+            onPressed: _launching
+                ? null
+                : () async {
+                    setState(() => _launching = true);
+                    try {
+                      await widget.bridge.requestPermissions();
+                      await widget.bridge.createSession(
+                        sessionName: _nameController.text.trim().isEmpty
+                            ? 'SyncNada Session'
+                            : _nameController.text.trim(),
+                        mode: _mode,
+                        allowHostVoting: _allowHostVoting,
+                        allowSuggestions: _allowSuggestions,
+                        relayEnabled: _relayEnabled,
+                      );
+                      if (context.mounted) Navigator.of(context).pop();
+                    } catch (e) {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('Could not start session: $e')),
+                        );
+                      }
+                    } finally {
+                      if (mounted) setState(() => _launching = false);
+                    }
+                  },
             icon: const Icon(Icons.podcasts),
-            label: const Text('Launch Session'),
+            label: Text(_launching ? 'Launching...' : 'Launch Session'),
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
           ),
         ],
