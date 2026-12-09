@@ -1,0 +1,20 @@
+name: Analyze Field Audio Recording
+
+on:
+  workflow_dispatch:
+    inputs:
+      wav_path:
+        description: 'Relative path to a 16-bit PCM WAV recording inside the repo'
+        required: true
+        default: 'sample.wav'
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Measure Onset Spread
+        run: python3 tools/analyze_recording.py "${{ inputs.wav_path }}"

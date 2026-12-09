@@ -1,0 +1,6 @@
+-keep class com.syncplay.app.** { *; }
+-keep class androidx.media.** { *; }
+-dontwarn okhttp3.**
+-dontwarn okio.**
+-dontwarn javax.annotation.**
+-dontwarn org.codehaus.mojo.animal_sniffer.**

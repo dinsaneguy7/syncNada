@@ -1,0 +1,36 @@
+name: SyncPlay 100-Phone Network Simulation
+
+on:
+  push:
+    paths:
+      - 'packages/syncplay_core/**'
+      - 'tools/**'
+      - '.github/workflows/sim.yml'
+  pull_request:
+    paths:
+      - 'packages/syncplay_core/**'
+      - 'tools/**'
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  simulate:
+    name: 100-Phone 3-Level Tree & Permission Fuzz
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Run 100-Phone Simulation
+        run: |
+          cd packages/syncplay_core && dart pub get && cd ../..
+          dart run --packages=packages/syncplay_core/.dart_tool/package_config.json tools/simulate_network.dart

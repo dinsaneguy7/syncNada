@@ -1,0 +1,23 @@
+name: syncplay
+description: SyncPlay — Offline Android music player with Listen together synchronized playback.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.5.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  syncplay_core:
+    path: ../packages/syncplay_core
+
+dev_dependencies:
+  flutter_lints: ^5.0.0
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true

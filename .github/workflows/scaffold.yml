@@ -1,0 +1,28 @@
+name: Scaffold Android Platform Files
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  scaffold:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+
+      - name: Refresh Android Wrapper & Icons
+        shell: bash
+        run: |
+          flutter create --platforms=android --org com.syncplay.app --project-name syncplay _scaffold
+          cp _scaffold/android/gradlew app/android/gradlew
+          cp _scaffold/android/gradlew.bat app/android/gradlew.bat
+          mkdir -p app/android/gradle/wrapper
+          cp _scaffold/android/gradle/wrapper/gradle-wrapper.properties app/android/gradle/wrapper/gradle-wrapper.properties
+          cp -rn _scaffold/android/app/src/main/res/* app/android/app/src/main/res/
+          rm -rf _scaffold
