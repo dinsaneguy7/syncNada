@@ -152,7 +152,7 @@ class PlayerScreen extends StatelessWidget {
                       icon: const Icon(Icons.skip_previous),
                     ),
                     FilledButton(
-                      onPressed: playDecision.allowed ? () => bridge.togglePlayPause() : null,
+                      onPressed: () => bridge.togglePlayPause(),
                       style: FilledButton.styleFrom(
                         backgroundColor: SyncPlayColors.accent,
                         foregroundColor: SyncPlayColors.accentText,

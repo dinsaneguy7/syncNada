@@ -137,6 +137,7 @@ class SyncPlayEngine private constructor(private val appContext: Context) {
 
     // Session & Offline Player State
     @Volatile private var inSession = false
+    @Volatile private var localListenerPaused = false
     @Volatile private var isHost = false
     @Volatile private var sessionId = ""
     @Volatile private var sessionName = ""
@@ -378,6 +379,7 @@ class SyncPlayEngine private constructor(private val appContext: Context) {
     }
 
     private fun leaveOrEndSessionInternal(broadcastEnd: Boolean) {
+        localListenerPaused = false
         syncJob?.cancel()
         syncJob = null
         if (broadcastEnd && isHost && inSession) {
@@ -488,7 +490,15 @@ class SyncPlayEngine private constructor(private val appContext: Context) {
             return
         }
         if (!canPerform("play")) {
-            lastNotice = "Only the host and DJs can pause or resume"
+            localListenerPaused = !localListenerPaused
+            if (localListenerPaused) {
+                audioEngine.pause(audioEngine.measureCurrentPositionMs())
+                lastNotice = "Paused on this device only. Tap Play to resync."
+            } else {
+                lastNotice = "Resyncing with session..."
+                applyPlaybackLocally()
+            }
+            updateMediaNotification()
             emitState()
             return
         }
@@ -682,7 +692,7 @@ class SyncPlayEngine private constructor(private val appContext: Context) {
         val nextT = computeNextTrack()
         cache.cancelExcept(listOfNotNull(t.sha256, nextT?.sha256).toSet())
 
-        if (playbackStatus != "playing") {
+        if (playbackStatus != "playing" || (inSession && !canPerform("play") && localListenerPaused)) {
             audioEngine.pause(anchorTrackPositionMs)
             updateMediaNotification()
             emitState()
