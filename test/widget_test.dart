@@ -363,7 +363,7 @@ void main() {
       SettingsAndDebugScreen(state: state, bridge: bridge),
     ]) {
       await tester.pumpWidget(MaterialApp(home: screen));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 200));
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     }
 
