@@ -43,11 +43,11 @@ void main() {
       expect(g1?.depth, equals(3));
       expect(g1?.maxChildren, equals(0)); // depth 3 cannot accept children
 
-      // Detach r1 -> c1 reattaches to r2 and updates g1 depth/error
+      // Detach r1 -> host frees a slot so c1 promotes to host (depth 1) and g1 moves to depth 2
       final reassigned = tree.detachAndReassign('r1');
-      expect(reassigned['c1']?.deviceId, equals('r2'));
-      expect(tree.nodeFor('c1')?.depth, equals(2));
-      expect(tree.nodeFor('g1')?.depth, equals(3));
+      expect(reassigned['c1']?.deviceId, equals('host'));
+      expect(tree.nodeFor('c1')?.depth, equals(1));
+      expect(tree.nodeFor('g1')?.depth, equals(2));
     });
   });
 
