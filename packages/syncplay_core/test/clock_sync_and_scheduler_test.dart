@@ -81,7 +81,7 @@ void main() {
         equals(1000000000 + 500 * 1000000),
       );
 
-      final state = SessionState(
+      const state = SessionState(
         sessionId: 's1',
         sessionName: 'Test',
         hostDeviceId: 'h',
@@ -90,7 +90,7 @@ void main() {
         anchorHostTimeNanos: 1000000000,
         anchorTrackPositionMs: 10000,
         repeatMode: RepeatMode.all,
-        queue: const [
+        queue: [
           SessionTrack(
             trackId: 't1',
             sha256: 'a',
