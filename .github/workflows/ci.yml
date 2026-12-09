@@ -69,6 +69,26 @@ jobs:
           channel: 'stable'
           cache: true
 
+      - name: Cache Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-home-cache-cleanup: true
+
+      - name: Configure Maven Central Mirror init script
+        shell: bash
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat <<'EOF' > ~/.gradle/init.d/mirror.gradle
+          gradle.settingsEvaluated { settings ->
+              def mirrorUrl = "https://maven-central.storage-download.googleapis.com/maven2/"
+              [settings.pluginManagement.repositories, settings.dependencyResolutionManagement.repositories].each { repos ->
+                  def m = repos.maven { url = mirrorUrl }
+                  repos.remove(m)
+                  repos.add(0, m)
+              }
+          }
+          EOF
+
       - name: Bootstrap Gradle wrapper & mipmap launcher resources
         shell: bash
         run: |
@@ -145,6 +165,24 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+
+      - name: Cache Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Configure Maven Central Mirror init script
+        shell: bash
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat <<'EOF' > ~/.gradle/init.d/mirror.gradle
+          gradle.settingsEvaluated { settings ->
+              def mirrorUrl = "https://maven-central.storage-download.googleapis.com/maven2/"
+              [settings.pluginManagement.repositories, settings.dependencyResolutionManagement.repositories].each { repos ->
+                  def m = repos.maven { url = mirrorUrl }
+                  repos.remove(m)
+                  repos.add(0, m)
+              }
+          }
+          EOF
 
       - name: Bootstrap Gradle wrapper
         shell: bash
