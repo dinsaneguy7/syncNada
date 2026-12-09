@@ -317,9 +317,17 @@ class AudioEngine(
                 val seekPre = ArrayList<ByteArray>()
                 var bytes = 0
                 var tries = 0
-                while (bytes < 8192 && tries < 15) {
+                var actualSeekPosMs = -1L
+                while (bytes < 8192 && tries < 40) {
                     val c = dec.readNextPcmChunk(5_000L) ?: break
                     if (c.first.isNotEmpty()) {
+                        val chunkMs = if (c.second >= 0L) c.second / 1000L else -1L
+                        if (chunkMs in 0L until (decision.targetPositionMs - 15L)) {
+                            continue
+                        }
+                        if (actualSeekPosMs < 0L && chunkMs >= 0L) {
+                            actualSeekPosMs = chunkMs
+                        }
                         seekPre.add(c.first)
                         bytes += c.first.size
                     } else tries++
@@ -331,7 +339,7 @@ class AudioEngine(
                     audioTrack = fresh
                     framesWrittenTotal = 0L
                     netResampleFrameDelta = 0L
-                    basePlayheadMs = decision.targetPositionMs
+                    basePlayheadMs = if (actualSeekPosMs >= 0L) actualSeekPosMs else decision.targetPositionMs
                     fresh.setVolume(currentGain)
                 }
                 for (b in seekPre) writePcm(fresh, b, channels)
