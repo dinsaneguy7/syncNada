@@ -16,7 +16,7 @@ class SongsQueueScreen extends StatelessWidget {
   });
 
   Future<void> _openAddSongPicker(BuildContext context) async {
-    final songs = await bridge.scanLibrary();
+    final songs = await bridge.scanLibrary(promptPermission: true);
     if (!context.mounted) return;
     final selected = <String>{};
     await showModalBottomSheet<void>(

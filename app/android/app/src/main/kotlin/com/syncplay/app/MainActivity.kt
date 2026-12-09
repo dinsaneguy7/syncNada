@@ -80,7 +80,16 @@ class MainActivity : FlutterActivity() {
                 }
                 result.success(true)
             }
+            "hasAudioPermission" -> {
+                val perm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    Manifest.permission.READ_MEDIA_AUDIO
+                } else Manifest.permission.READ_EXTERNAL_STORAGE
+                result.success(
+                    ContextCompat.checkSelfPermission(this, perm) == PackageManager.PERMISSION_GRANTED
+                )
+            }
             "scanLibrary" -> {
+                val promptPermission = call.argument<Boolean>("promptPermission") ?: false
                 val perm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     Manifest.permission.READ_MEDIA_AUDIO
                 } else Manifest.permission.READ_EXTERNAL_STORAGE
@@ -89,9 +98,12 @@ class MainActivity : FlutterActivity() {
                         val list = engine.scanLibrary()
                         mainHandler.post { result.success(list.toString()) }
                     }
-                } else {
+                } else if (promptPermission) {
+                    pendingScanResult?.success("[]")
                     pendingScanResult = result
                     ActivityCompat.requestPermissions(this, arrayOf(perm), REQ_LIBRARY_PERMISSION)
+                } else {
+                    result.success("[]")
                 }
             }
             "playTracks" -> {

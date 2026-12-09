@@ -28,6 +28,7 @@ class _MusicScreenState extends State<MusicScreen> {
   List<DeviceSong> _songs = const [];
   String _query = '';
   bool _loading = true;
+  bool _hasPermission = true;
 
   @override
   void initState() {
@@ -35,13 +36,15 @@ class _MusicScreenState extends State<MusicScreen> {
     _loadSongs();
   }
 
-  Future<void> _loadSongs() async {
+  Future<void> _loadSongs({bool promptPermission = false}) async {
     setState(() => _loading = true);
     try {
-      final list = await widget.bridge.scanLibrary();
+      final list = await widget.bridge.scanLibrary(promptPermission: promptPermission);
+      final perm = await widget.bridge.hasAudioPermission();
       if (mounted) {
         setState(() {
           _songs = list;
+          _hasPermission = perm;
           _loading = false;
         });
       }
@@ -71,7 +74,7 @@ class _MusicScreenState extends State<MusicScreen> {
         actions: [
           IconButton(
             tooltip: 'Refresh songs',
-            onPressed: _loadSongs,
+            onPressed: () => _loadSongs(promptPermission: true),
             icon: const Icon(Icons.refresh),
           ),
           IconButton(
@@ -138,17 +141,20 @@ class _MusicScreenState extends State<MusicScreen> {
                                 color: SyncPlayColors.muted,
                               ),
                               const SizedBox(height: 12),
-                              const Text(
-                                'No songs found on this phone yet.',
-                                style: TextStyle(color: SyncPlayColors.muted),
+                              Text(
+                                _hasPermission
+                                    ? 'No songs found on this phone yet.'
+                                    : 'Allow music access to show songs on this phone.',
+                                style: const TextStyle(color: SyncPlayColors.muted),
+                                textAlign: TextAlign.center,
                               ),
                               const SizedBox(height: 12),
                               FilledButton.tonal(
-                                onPressed: _loadSongs,
+                                onPressed: () => _loadSongs(promptPermission: true),
                                 style: FilledButton.styleFrom(
                                   minimumSize: const Size(140, 48),
                                 ),
-                                child: const Text('Scan Songs'),
+                                child: Text(_hasPermission ? 'Scan Songs' : 'Allow & Scan Songs'),
                               ),
                             ],
                           ),

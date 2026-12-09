@@ -247,4 +247,4 @@ jobs:
           arch: x86_64
           profile: pixel_4
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          script: cd app && flutter test integration_test/app_test.dart
+          script: cd app && flutter test --reporter expanded integration_test/app_test.dart

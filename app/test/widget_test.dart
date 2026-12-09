@@ -36,7 +36,10 @@ class FakeBridge implements SyncPlayBridge {
   Future<void> openBatteryOptimization() async {}
 
   @override
-  Future<List<DeviceSong>> scanLibrary() async => const [
+  Future<bool> hasAudioPermission() async => true;
+
+  @override
+  Future<List<DeviceSong>> scanLibrary({bool promptPermission = false}) async => const [
         DeviceSong(
           uri: 'content://media/external/audio/media/1',
           title: 'Morning Pulse',

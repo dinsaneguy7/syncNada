@@ -9,7 +9,8 @@ abstract class SyncPlayBridge {
   Future<void> requestPermissions();
   Future<bool> isBatteryOptimizationIgnored();
   Future<void> openBatteryOptimization();
-  Future<List<DeviceSong>> scanLibrary();
+  Future<bool> hasAudioPermission();
+  Future<List<DeviceSong>> scanLibrary({bool promptPermission = false});
   Future<void> playTracks(List<DeviceSong> tracks, int startIndex);
   Future<void> addUris(List<String> uris);
   Future<void> startHostSession(String sessionName);
@@ -67,8 +68,15 @@ class MethodChannelSyncPlayBridge implements SyncPlayBridge {
       _methods.invokeMethod('openBatteryOptimization');
 
   @override
-  Future<List<DeviceSong>> scanLibrary() async {
-    final raw = await _methods.invokeMethod<String>('scanLibrary');
+  Future<bool> hasAudioPermission() async =>
+      (await _methods.invokeMethod<bool>('hasAudioPermission')) ?? false;
+
+  @override
+  Future<List<DeviceSong>> scanLibrary({bool promptPermission = false}) async {
+    final raw = await _methods.invokeMethod<String>(
+      'scanLibrary',
+      {'promptPermission': promptPermission},
+    );
     if (raw == null || raw.isEmpty) return const [];
     final list = jsonDecode(raw) as List<dynamic>;
     return list
