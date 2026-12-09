@@ -16,6 +16,7 @@ abstract class SyncBridge {
     bool? allowHostVoting,
     bool? allowSuggestions,
     bool? relayEnabled,
+    bool? requirePinForNearby,
   });
   Future<void> joinSession({
     required String hostIp,
@@ -23,6 +24,7 @@ abstract class SyncBridge {
     required int httpPort,
     required String pin,
     String? token,
+    bool openJoin = false,
   });
   Future<void> leaveSession();
   Future<void> startDiscovery();
@@ -98,6 +100,7 @@ class MethodChannelSyncBridge implements SyncBridge {
     bool? allowHostVoting,
     bool? allowSuggestions,
     bool? relayEnabled,
+    bool? requirePinForNearby,
   }) =>
       _methods.invokeMethod<String>('createSession', {
         'sessionName': sessionName,
@@ -105,6 +108,7 @@ class MethodChannelSyncBridge implements SyncBridge {
         if (allowHostVoting != null) 'allowHostVoting': allowHostVoting,
         if (allowSuggestions != null) 'allowSuggestions': allowSuggestions,
         if (relayEnabled != null) 'relayEnabled': relayEnabled,
+        if (requirePinForNearby != null) 'requirePinForNearby': requirePinForNearby,
       });
 
   @override
@@ -114,6 +118,7 @@ class MethodChannelSyncBridge implements SyncBridge {
     required int httpPort,
     required String pin,
     String? token,
+    bool openJoin = false,
   }) =>
       _methods.invokeMethod('joinSession', {
         'hostIp': hostIp,
@@ -121,6 +126,7 @@ class MethodChannelSyncBridge implements SyncBridge {
         'httpPort': httpPort,
         'pin': pin,
         if (token != null) 'token': token,
+        'openJoin': openJoin,
       });
 
   @override

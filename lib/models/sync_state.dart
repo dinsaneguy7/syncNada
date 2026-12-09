@@ -392,6 +392,8 @@ class DiscoveredSessionModel {
   final int httpPort;
   final String mode;
   final String hostDeviceName;
+  final String peerRole;
+  final bool openJoin;
 
   const DiscoveredSessionModel({
     required this.serviceName,
@@ -401,6 +403,8 @@ class DiscoveredSessionModel {
     required this.httpPort,
     required this.mode,
     required this.hostDeviceName,
+    this.peerRole = 'HOST',
+    this.openJoin = true,
   });
 
   factory DiscoveredSessionModel.fromJson(Map<String, dynamic> j) => DiscoveredSessionModel(
@@ -411,6 +415,8 @@ class DiscoveredSessionModel {
         httpPort: (j['httpPort'] as num?)?.toInt() ?? 8766,
         mode: j['mode'] as String? ?? 'PARTY',
         hostDeviceName: j['hostDeviceName'] as String? ?? 'Host',
+        peerRole: j['peerRole'] as String? ?? 'HOST',
+        openJoin: j['openJoin'] as bool? ?? true,
       );
 }
 

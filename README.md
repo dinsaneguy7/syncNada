@@ -60,14 +60,14 @@ SyncNada works 100% offline over any local Wi-Fi network. Pick **one** of these 
 
 ---
 
-### 4.2 Multi-Method Session Joining (QR Code, Nearby Discovery, PIN, Manual IP, Rejoin)
-- **Description**: Four ways to connect phones to an active session on the same local network, plus one-tap rejoining from history.
-- **Purpose**: Ensures every Android phone can connect reliably even if camera permissions are skipped or local mDNS discovery is blocked by a router.
+### 4.2 Multi-Method Session Joining (QR Code, Nearby Hosts & Peers, PIN, Manual IP, Rejoin)
+- **Description**: Automatically discovers both **Hosts** and connected **Peers** on the local Wi-Fi network, alongside QR scanning, manual IP fallback, and one-tap rejoining from history. All clock synchronization runs automatically in the background with **no manual sync button**.
+- **Purpose**: Lets guests join in one tap without typing IPs or PINs in Party/Trip sessions, while still supporting PIN protection in Classroom/Custom sessions.
 - **Setup**:
-  - **QR Code**: Host taps the **QR** icon on **Now Playing**; Participant taps **Join Session → Scan Session QR Code**.
-  - **Nearby Discovery (mDNS/NSD)**: Host automatically broadcasts `_syncnada._tcp`. Participant opens **Join Session**, waits for the session card under **Nearby Sessions**, taps **Select**, types the **6-digit Session PIN**, and taps **Connect**.
-  - **Manual IP & PIN**: On **Join Session**, enter the Host's **6-digit Session PIN**, **Host IP** (shown on Host's QR sheet and Home card, e.g., `192.168.43.1`), and **Port** (`8765`), then tap **Connect**.
-  - **Recent Sessions**: On the **Home** screen under **Recent Sessions**, tap **Rejoin** to reconnect to a previously visited Host IP and PIN.
+  - **QR Code**: Host taps **Show QR** (or the QR icon on **Now Playing**); Guest taps **Join Session → Scan Session QR Code** and joins immediately.
+  - **Nearby Hosts & Peers (1-Tap Join)**: Both the Host and connected Peers advertise over mDNS (`_syncnada._tcp`) with **`HOST`** or **`PEER`** badges. Guest opens **Join Session**, sees nearby Hosts and Peers under **Nearby Hosts & Peers**, and taps **Join** (connects immediately in Party/Trip, or asks for the 6-digit PIN if **Require PIN for Nearby Devices** is enabled).
+  - **Manual IP & PIN**: On **Join Session**, expand **Manual IP & PIN Fallback**, enter the Host's IP, Port (`8765`), and optional PIN, then tap **Connect**.
+  - **Recent Sessions**: On the **Home** screen under **Recent Sessions**, tap **Rejoin**.
 
 ---
 

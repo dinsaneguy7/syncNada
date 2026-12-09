@@ -107,11 +107,13 @@ class MainActivity : FlutterActivity() {
                 val allowVoting = call.argument<Boolean>("allowHostVoting")
                 val allowSuggestions = call.argument<Boolean>("allowSuggestions")
                 val relayEnabled = call.argument<Boolean>("relayEnabled")
+                val requirePinForNearby = call.argument<Boolean>("requirePinForNearby")
                 val base = SessionPolicy.forMode(mode)
                 val policy = base.copy(
                     allowHostVoting = allowVoting ?: base.allowHostVoting,
                     allowSuggestions = allowSuggestions ?: base.allowSuggestions,
-                    relayEnabled = relayEnabled ?: base.relayEnabled
+                    relayEnabled = relayEnabled ?: base.relayEnabled,
+                    requirePinForNearby = requirePinForNearby ?: base.requirePinForNearby
                 )
                 ioScope.launch {
                     runCatching { engine.createSession(name, mode, policy) }
@@ -130,8 +132,9 @@ class MainActivity : FlutterActivity() {
                 val httpPort = call.argument<Int>("httpPort") ?: 8766
                 val pin = call.argument<String>("pin") ?: ""
                 val token = call.argument<String>("token")
+                val openJoin = call.argument<Boolean>("openJoin") ?: false
                 ioScope.launch {
-                    runCatching { engine.joinSession(hostIp, wsPort, httpPort, pin, token) }
+                    runCatching { engine.joinSession(hostIp, wsPort, httpPort, pin, token, openJoin) }
                         .onSuccess { mainHandler.post { result.success(true) } }
                         .onFailure { err ->
                             mainHandler.post {

@@ -50,6 +50,7 @@ class FakeSyncBridge implements SyncBridge {
     bool? allowHostVoting,
     bool? allowSuggestions,
     bool? relayEnabled,
+    bool? requirePinForNearby,
   }) async =>
       '{"sessionId":"s1"}';
 
@@ -60,6 +61,7 @@ class FakeSyncBridge implements SyncBridge {
     required int httpPort,
     required String pin,
     String? token,
+    bool openJoin = false,
   }) async {}
 
   @override

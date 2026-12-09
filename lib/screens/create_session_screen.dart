@@ -22,6 +22,7 @@ class _CreateSessionScreenState extends State<CreateSessionScreen> {
   bool _allowHostVoting = true;
   bool _allowSuggestions = true;
   bool _relayEnabled = true;
+  bool _requirePinForNearby = false;
   bool _launching = false;
 
   @override
@@ -38,16 +39,19 @@ class _CreateSessionScreenState extends State<CreateSessionScreen> {
           _allowHostVoting = false;
           _allowSuggestions = false;
           _relayEnabled = true;
+          _requirePinForNearby = true;
           break;
         case 'PARTY':
           _allowHostVoting = true;
           _allowSuggestions = true;
           _relayEnabled = true;
+          _requirePinForNearby = false;
           break;
         case 'TRIP':
           _allowHostVoting = true;
           _allowSuggestions = true;
           _relayEnabled = true;
+          _requirePinForNearby = false;
           break;
       }
     });
@@ -104,6 +108,15 @@ class _CreateSessionScreenState extends State<CreateSessionScreen> {
             }),
           ),
           SwitchListTile(
+            title: const Text('Require PIN for Nearby Devices'),
+            subtitle: const Text('Off by default in Party/Trip so guests join in 1 tap'),
+            value: _requirePinForNearby,
+            onChanged: (v) => setState(() {
+              _mode = 'CUSTOM';
+              _requirePinForNearby = v;
+            }),
+          ),
+          SwitchListTile(
             title: const Text('Enable Relay Mode'),
             subtitle: Text(
               relaySupported
@@ -132,6 +145,7 @@ class _CreateSessionScreenState extends State<CreateSessionScreen> {
                         allowHostVoting: _allowHostVoting,
                         allowSuggestions: _allowSuggestions,
                         relayEnabled: _relayEnabled,
+                        requirePinForNearby: _requirePinForNearby,
                       );
                       if (context.mounted) Navigator.of(context).pop();
                     } catch (e) {

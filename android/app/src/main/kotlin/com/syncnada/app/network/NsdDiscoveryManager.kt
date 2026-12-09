@@ -16,11 +16,15 @@ data class DiscoveredSession(
     val wsPort: Int,
     val httpPort: Int,
     val mode: String,
-    val hostDeviceName: String
+    val hostDeviceName: String,
+    val peerRole: String = "HOST", // HOST or PEER
+    val openJoin: Boolean = true
 )
 
 /**
- * Local offline session discovery via Android NsdManager (_syncnada._tcp.).
+ * Local offline session & peer discovery via Android NsdManager (_syncnada._tcp.).
+ * Both the Host and connected Peers can advertise so nearby guests see available Hosts & Peers
+ * and join in a single tap.
  */
 class NsdDiscoveryManager(context: Context) {
 
@@ -37,21 +41,28 @@ class NsdDiscoveryManager(context: Context) {
 
     fun registerSession(
         sessionId: String,
+        deviceIdSuffix: String,
         sessionName: String,
+        targetHostIp: String,
         wsPort: Int,
         httpPort: Int,
         mode: String,
-        hostDeviceName: String
+        deviceName: String,
+        peerRole: String,
+        openJoin: Boolean
     ) {
         unregisterSession()
         val serviceInfo = NsdServiceInfo().apply {
-            serviceName = "SyncNada-${sessionId.take(6)}"
+            serviceName = "SyncNada-${peerRole.take(1)}-${sessionId.take(4)}-${deviceIdSuffix.take(4)}"
             serviceType = SERVICE_TYPE
             port = wsPort
             setAttribute("sname", sessionName.take(32))
+            setAttribute("hip", targetHostIp)
             setAttribute("http", httpPort.toString())
             setAttribute("mode", mode)
-            setAttribute("host", hostDeviceName.take(24))
+            setAttribute("host", deviceName.take(24))
+            setAttribute("role", peerRole)
+            setAttribute("open", if (openJoin) "1" else "0")
         }
 
         val listener = object : NsdManager.RegistrationListener {
@@ -116,24 +127,29 @@ class NsdDiscoveryManager(context: Context) {
                 override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {}
 
                 override fun onServiceResolved(info: NsdServiceInfo) {
-                    val hostAddr = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    val resolvedAddr = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                         info.hostAddresses.firstOrNull()?.hostAddress ?: info.host?.hostAddress
                     } else {
                         info.host?.hostAddress
-                    } ?: return
+                    }
 
                     val attrs = info.attributes ?: emptyMap()
                     fun attr(k: String, fallback: String): String =
                         attrs[k]?.let { String(it, StandardCharsets.UTF_8) } ?: fallback
 
+                    val advertisedIp = attr("hip", "").ifBlank { resolvedAddr ?: "" }
+                    if (advertisedIp.isBlank()) return
+
                     val item = DiscoveredSession(
                         serviceName = info.serviceName,
                         sessionName = attr("sname", info.serviceName),
-                        hostIp = hostAddr,
+                        hostIp = advertisedIp,
                         wsPort = info.port,
                         httpPort = attr("http", (info.port + 1).toString()).toIntOrNull() ?: (info.port + 1),
                         mode = attr("mode", "PARTY"),
-                        hostDeviceName = attr("host", "Host")
+                        hostDeviceName = attr("host", "Device"),
+                        peerRole = attr("role", "HOST"),
+                        openJoin = attr("open", "1") == "1"
                     )
                     val updated = _discovered.value.filterNot { it.serviceName == item.serviceName } + item
                     _discovered.value = updated

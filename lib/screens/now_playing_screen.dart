@@ -222,6 +222,28 @@ class NowPlayingScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+            if (state.isCoordinator && connectedCount == 1) ...[
+              Card(
+                color: cs.primaryContainer,
+                child: ListTile(
+                  leading: Icon(Icons.qr_code_2, color: cs.onPrimaryContainer),
+                  title: Text(
+                    'Invite Phones to Sync',
+                    style: TextStyle(color: cs.onPrimaryContainer, fontWeight: FontWeight.bold),
+                  ),
+                  subtitle: Text(
+                    'Guests can scan QR or tap this session in Nearby Hosts & Peers (PIN: ${session.sessionPin})',
+                    style: TextStyle(color: cs.onPrimaryContainer),
+                  ),
+                  trailing: FilledButton(
+                    onPressed: () => _showShareQrSheet(context),
+                    style: FilledButton.styleFrom(minimumSize: const Size(84, 48)),
+                    child: const Text('Show QR'),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
             if (state.activeVote != null)
               HostVoteBanner(
                 vote: state.activeVote!,
@@ -399,15 +421,17 @@ class NowPlayingScreen extends StatelessWidget {
                     style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FilledButton.tonalIcon(
-                    onPressed: () => _showLibrarySheet(context),
-                    icon: const Icon(Icons.library_music),
-                    label: const Text('Add Music'),
-                    style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+                if (canControl || session.allowSuggestions) ...[
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: FilledButton.tonalIcon(
+                      onPressed: () => _showLibrarySheet(context),
+                      icon: const Icon(Icons.library_music),
+                      label: const Text('Add Music'),
+                      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
             if (state.myRole != 'PRIMARY_HOST' && state.myRole != 'OWNER' && session.allowHostVoting) ...[

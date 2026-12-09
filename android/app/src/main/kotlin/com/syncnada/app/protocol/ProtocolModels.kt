@@ -70,7 +70,8 @@ data class SessionPolicy(
     val demotePreviousHostToCoHost: Boolean = true,
     val maxRelayChildren: Int = 6,
     val maxRelayDepth: Int = 3,
-    val relayEnabled: Boolean = false
+    val relayEnabled: Boolean = false,
+    val requirePinForNearby: Boolean = false
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("mode", mode.name)
@@ -81,6 +82,7 @@ data class SessionPolicy(
         put("maxRelayChildren", maxRelayChildren)
         put("maxRelayDepth", maxRelayDepth)
         put("relayEnabled", relayEnabled)
+        put("requirePinForNearby", requirePinForNearby)
     }
 
     companion object {
@@ -91,7 +93,8 @@ data class SessionPolicy(
                 allowSuggestions = false,
                 allowDjReorder = false,
                 demotePreviousHostToCoHost = true,
-                relayEnabled = true
+                relayEnabled = true,
+                requirePinForNearby = true
             )
             SessionMode.PARTY -> SessionPolicy(
                 mode = SessionMode.PARTY,
@@ -99,7 +102,8 @@ data class SessionPolicy(
                 allowSuggestions = true,
                 allowDjReorder = true,
                 demotePreviousHostToCoHost = true,
-                relayEnabled = true
+                relayEnabled = true,
+                requirePinForNearby = false
             )
             SessionMode.TRIP -> SessionPolicy(
                 mode = SessionMode.TRIP,
@@ -107,7 +111,8 @@ data class SessionPolicy(
                 allowSuggestions = true,
                 allowDjReorder = true,
                 demotePreviousHostToCoHost = true,
-                relayEnabled = true
+                relayEnabled = true,
+                requirePinForNearby = false
             )
             SessionMode.CUSTOM -> SessionPolicy(mode = SessionMode.CUSTOM)
         }
@@ -122,7 +127,8 @@ data class SessionPolicy(
                 demotePreviousHostToCoHost = json.optBoolean("demotePreviousHostToCoHost", true),
                 maxRelayChildren = json.optInt("maxRelayChildren", 6).coerceIn(1, 16),
                 maxRelayDepth = json.optInt("maxRelayDepth", 3).coerceIn(1, 5),
-                relayEnabled = json.optBoolean("relayEnabled", false)
+                relayEnabled = json.optBoolean("relayEnabled", false),
+                requirePinForNearby = json.optBoolean("requirePinForNearby", false)
             )
         }
     }

@@ -263,7 +263,18 @@ class SyncNadaEngine private constructor(private val appContext: Context) {
         relayTopology.registerRoot(deviceId, deviceName, "ws://$currentHostIp:$wsPort")
 
         runCatching {
-            nsdDiscovery.registerSession(sessionId, snapshot.sessionName, wsPort, httpPort, policy.mode.name, deviceName)
+            nsdDiscovery.registerSession(
+                sessionId = sessionId,
+                deviceIdSuffix = deviceId,
+                sessionName = snapshot.sessionName,
+                targetHostIp = currentHostIp,
+                wsPort = wsPort,
+                httpPort = httpPort,
+                mode = policy.mode.name,
+                deviceName = deviceName,
+                peerRole = "HOST",
+                openJoin = !policy.requirePinForNearby
+            )
         }
         startForegroundService()
         startVoteMonitorLoop()
@@ -283,7 +294,8 @@ class SyncNadaEngine private constructor(private val appContext: Context) {
         wsPort: Int,
         httpPort: Int,
         pin: String,
-        token: String? = null
+        token: String? = null,
+        openJoin: Boolean = false
     ) {
         leaveSession()
 
@@ -310,6 +322,7 @@ class SyncNadaEngine private constructor(private val appContext: Context) {
                     put("deviceName", deviceName)
                     put("pin", pin.trim())
                     put("token", activeSessionToken)
+                    put("openJoin", openJoin)
                     put("relayCapable", networkHelper.isSimultaneousStaApSupported())
                     put("outputRoute", outputMonitor.activeProfile.value.routeCategory)
                 }
@@ -1195,7 +1208,9 @@ class SyncNadaEngine private constructor(private val appContext: Context) {
                 val devName = json.optString("deviceName", "Phone").take(32)
                 val pin = json.optString("pin", "")
                 val token = json.optString("token", "")
-                if (pin != snap.sessionPin && token != activeSessionToken) {
+                val openJoin = json.optBoolean("openJoin", false)
+                val openAllowed = !snap.policy.requirePinForNearby && openJoin
+                if (!openAllowed && pin != snap.sessionPin && token != activeSessionToken) {
                     socket.send(JSONObject().put("type", "AUTH_ERROR").put("message", "Invalid PIN or session token").toString())
                     socket.close(4003, "Invalid auth")
                     return
@@ -1448,6 +1463,20 @@ class SyncNadaEngine private constructor(private val appContext: Context) {
                     reset(snap.sessionEpoch, snap.sequenceNumber)
                 }
                 connectionStatusText = "Synchronizing clock..."
+                runCatching {
+                    nsdDiscovery.registerSession(
+                        sessionId = snap.sessionId,
+                        deviceIdSuffix = deviceId,
+                        sessionName = snap.sessionName,
+                        targetHostIp = currentHostIp,
+                        wsPort = currentWsPort,
+                        httpPort = currentHttpPort,
+                        mode = snap.policy.mode.name,
+                        deviceName = deviceName,
+                        peerRole = "PEER",
+                        openJoin = !snap.policy.requirePinForNearby
+                    )
+                }
                 startPeriodicClockSync()
                 syncTrackAndJoinLive(snap)
                 emitStateToUi()
@@ -1876,6 +1905,8 @@ class SyncNadaEngine private constructor(private val appContext: Context) {
                         put("httpPort", d.httpPort)
                         put("mode", d.mode)
                         put("hostDeviceName", d.hostDeviceName)
+                        put("peerRole", d.peerRole)
+                        put("openJoin", d.openJoin)
                     })
                 }
             })
