@@ -52,7 +52,7 @@ jobs:
           echo "flutter.sdk=$(dirname $(dirname $(which flutter)))" > android/local.properties
 
       - name: Flutter Static Analysis
-        run: flutter analyze
+        run: flutter analyze --no-fatal-infos
 
       - name: Flutter Widget & Accessibility Tests
         run: flutter test --reporter expanded

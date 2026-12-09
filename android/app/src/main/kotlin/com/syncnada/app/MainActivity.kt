@@ -171,7 +171,7 @@ class MainActivity : FlutterActivity() {
                     setBeepEnabled(false)
                     setOrientationLocked(true)
                 }
-                startActivityForResult(opts.createScanIntent(this), REQ_QR_SCAN)
+                startActivityForResult(ScanContract().createIntent(this, opts), REQ_QR_SCAN)
             }
 
             "selectTrack" -> {
