@@ -207,9 +207,11 @@ class NowPlayingScreen extends StatelessWidget {
         ],
       ),
       body: SafeArea(
-        child: ListView(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
-          children: [
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
             if (state.activeVote != null)
               HostVoteBanner(
                 vote: state.activeVote!,
@@ -422,6 +424,7 @@ class NowPlayingScreen extends StatelessWidget {
               ],
             ),
           ],
+          ),
         ),
       ),
     );
