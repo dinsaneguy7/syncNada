@@ -48,7 +48,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import org.java_websocket.WebSocket
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -1091,7 +1090,11 @@ class SyncNadaEngine private constructor(private val appContext: Context) {
         ).also { it.start() }
     }
 
-    private fun handleServerIncomingMessage(senderId: String?, socket: WebSocket, json: JSONObject) {
+    private fun handleServerIncomingMessage(
+        senderId: String?,
+        socket: SessionWebSocketServer.ClientConnection,
+        json: JSONObject
+    ) {
         val snap = sessionSnapshot ?: return
         when (val type = json.optString("type")) {
             "AUTH_JOIN" -> {

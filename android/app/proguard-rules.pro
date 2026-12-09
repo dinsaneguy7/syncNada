@@ -1,0 +1,8 @@
+-keep class com.syncnada.app.** { *; }
+-keep class androidx.media.** { *; }
+-keep class com.journeyapps.barcodescanner.** { *; }
+-keep class com.google.zxing.** { *; }
+-dontwarn okhttp3.**
+-dontwarn okio.**
+-dontwarn javax.annotation.**
+-dontwarn org.codehaus.mojo.animal_sniffer.**
