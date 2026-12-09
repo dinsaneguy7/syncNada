@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/services.dart';
 import '../models/sync_state.dart';
 
@@ -26,6 +27,8 @@ abstract class SyncBridge {
   Future<void> leaveSession();
   Future<void> startDiscovery();
   Future<void> stopDiscovery();
+  Future<List<DeviceAudioItem>> scanDeviceMusic();
+  Future<String?> queueAudioUris(List<String> uris);
   Future<String?> pickAudioFiles();
   Future<String?> scanQrCode();
   Future<void> selectTrack(String trackId);
@@ -128,6 +131,18 @@ class MethodChannelSyncBridge implements SyncBridge {
 
   @override
   Future<void> stopDiscovery() => _methods.invokeMethod('stopDiscovery');
+
+  @override
+  Future<List<DeviceAudioItem>> scanDeviceMusic() async {
+    final raw = await _methods.invokeMethod<String>('scanDeviceMusic');
+    if (raw == null || raw.isEmpty) return const [];
+    final list = jsonDecode(raw) as List<dynamic>;
+    return list.map((e) => DeviceAudioItem.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  @override
+  Future<String?> queueAudioUris(List<String> uris) =>
+      _methods.invokeMethod<String>('queueAudioUris', {'uris': uris});
 
   @override
   Future<String?> pickAudioFiles() => _methods.invokeMethod<String>('pickAudioFiles');

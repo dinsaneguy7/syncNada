@@ -37,6 +37,7 @@ class MainActivity : FlutterActivity() {
         private const val REQ_AUDIO_PICKER = 4101
         private const val REQ_QR_SCAN = 4102
         private const val REQ_PERMISSIONS = 4103
+        private const val REQ_AUDIO_SCAN_PERMISSION = 4104
     }
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -45,6 +46,7 @@ class MainActivity : FlutterActivity() {
     private var eventSink: EventChannel.EventSink? = null
     private var pendingQrResult: MethodChannel.Result? = null
     private var pendingPickResult: MethodChannel.Result? = null
+    private var pendingScanResult: MethodChannel.Result? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -154,6 +156,30 @@ class MainActivity : FlutterActivity() {
             "stopDiscovery" -> {
                 engine.stopDiscovery()
                 result.success(true)
+            }
+
+            "scanDeviceMusic" -> {
+                val perm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    Manifest.permission.READ_MEDIA_AUDIO
+                } else {
+                    Manifest.permission.READ_EXTERNAL_STORAGE
+                }
+                if (ContextCompat.checkSelfPermission(this, perm) == PackageManager.PERMISSION_GRANTED) {
+                    ioScope.launch {
+                        val list = engine.scanDeviceAudioLibrary()
+                        mainHandler.post { result.success(list.toString()) }
+                    }
+                } else {
+                    pendingScanResult = result
+                    ActivityCompat.requestPermissions(this, arrayOf(perm), REQ_AUDIO_SCAN_PERMISSION)
+                }
+            }
+
+            "queueAudioUris" -> {
+                val rawUris = call.argument<List<String>>("uris") ?: emptyList()
+                val uris = rawUris.mapNotNull { runCatching { Uri.parse(it) }.getOrNull() }
+                val summary = engine.addLocalAudioUris(uris)
+                result.success(summary.toString())
             }
 
             "pickAudioFiles" -> {
@@ -342,6 +368,27 @@ class MainActivity : FlutterActivity() {
             pendingQrResult = null
             val parsed = ScanContract().parseResult(resultCode, data)
             res?.success(parsed.contents)
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_AUDIO_SCAN_PERMISSION) {
+            val res = pendingScanResult
+            pendingScanResult = null
+            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                ioScope.launch {
+                    val list = engine.scanDeviceAudioLibrary()
+                    mainHandler.post { res?.success(list.toString()) }
+                }
+            } else {
+                res?.success("[]")
+            }
         }
     }
 

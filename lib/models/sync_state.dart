@@ -1,5 +1,37 @@
 import 'dart:convert';
 
+class DeviceAudioItem {
+  final String uri;
+  final String title;
+  final String artist;
+  final int durationMs;
+  final int sizeBytes;
+  final String mimeType;
+  final String displayName;
+
+  const DeviceAudioItem({
+    required this.uri,
+    required this.title,
+    required this.artist,
+    required this.durationMs,
+    required this.sizeBytes,
+    required this.mimeType,
+    required this.displayName,
+  });
+
+  bool get isLargeFile => sizeBytes > 50 * 1024 * 1024;
+
+  factory DeviceAudioItem.fromJson(Map<String, dynamic> j) => DeviceAudioItem(
+        uri: j['uri'] as String? ?? '',
+        title: j['title'] as String? ?? 'Unknown Title',
+        artist: j['artist'] as String? ?? 'Local Audio',
+        durationMs: (j['durationMs'] as num?)?.toInt() ?? 0,
+        sizeBytes: (j['sizeBytes'] as num?)?.toInt() ?? 0,
+        mimeType: j['mimeType'] as String? ?? 'audio/mpeg',
+        displayName: j['displayName'] as String? ?? '',
+      );
+}
+
 class TrackModel {
   final String trackId;
   final String sha256;

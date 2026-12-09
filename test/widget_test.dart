@@ -6,6 +6,7 @@ import 'package:syncnada/models/sync_state.dart';
 import 'package:syncnada/screens/calibration_screen.dart';
 import 'package:syncnada/screens/create_session_screen.dart';
 import 'package:syncnada/screens/join_session_screen.dart';
+import 'package:syncnada/screens/library_picker_sheet.dart';
 import 'package:syncnada/screens/now_playing_screen.dart';
 import 'package:syncnada/screens/participants_screen.dart';
 import 'package:syncnada/screens/settings_and_debug_screen.dart';
@@ -69,6 +70,22 @@ class FakeSyncBridge implements SyncBridge {
 
   @override
   Future<void> stopDiscovery() async {}
+
+  @override
+  Future<List<DeviceAudioItem>> scanDeviceMusic() async => const [
+        DeviceAudioItem(
+          uri: 'content://media/external/audio/media/1',
+          title: 'Solar Echo',
+          artist: 'Test Band',
+          durationMs: 210000,
+          sizeBytes: 5000000,
+          mimeType: 'audio/mpeg',
+          displayName: 'solar_echo.mp3',
+        ),
+      ];
+
+  @override
+  Future<String?> queueAudioUris(List<String> uris) async => '{"queuedCount":0}';
 
   @override
   Future<String?> pickAudioFiles() async => '{"queuedCount":1}';
@@ -347,5 +364,13 @@ void main() {
       await tester.pumpAndSettle();
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     }
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: LibraryPickerSheet(bridge: bridge)),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Solar Echo'), findsOneWidget);
+    expect(find.text('Select All (1)'), findsOneWidget);
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
   });
 }

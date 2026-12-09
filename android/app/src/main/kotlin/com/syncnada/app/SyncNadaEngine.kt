@@ -1,9 +1,11 @@
 package com.syncnada.app
 
+import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.util.Base64
 import com.syncnada.app.audio.AudioDecoder
@@ -348,6 +350,73 @@ class SyncNadaEngine private constructor(private val appContext: Context) {
 
     // --- Track Selection & Queue Management ---
 
+    fun scanDeviceAudioLibrary(): JSONArray {
+        val results = JSONArray()
+        val projection = arrayOf(
+            MediaStore.Audio.Media._ID,
+            MediaStore.Audio.Media.TITLE,
+            MediaStore.Audio.Media.ARTIST,
+            MediaStore.Audio.Media.DURATION,
+            MediaStore.Audio.Media.SIZE,
+            MediaStore.Audio.Media.MIME_TYPE,
+            MediaStore.Audio.Media.DISPLAY_NAME
+        )
+        val selection = "${MediaStore.Audio.Media.SIZE} > 0"
+        val sortOrder = "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE ASC"
+
+        runCatching {
+            appContext.contentResolver.query(
+                MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                projection,
+                selection,
+                null,
+                sortOrder
+            )?.use { cursor ->
+                val idCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
+                val titleCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
+                val artistCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
+                val durCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
+                val sizeCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.SIZE)
+                val mimeCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.MIME_TYPE)
+                val nameCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DISPLAY_NAME)
+
+                val supportedExt = setOf("mp3", "aac", "m4a", "wav", "flac", "ogg", "opus")
+                while (cursor.moveToNext()) {
+                    val id = cursor.getLong(idCol)
+                    val displayName = cursor.getString(nameCol) ?: ""
+                    val mime = cursor.getString(mimeCol) ?: ""
+                    val ext = displayName.substringAfterLast('.', "").lowercase()
+                    if (!mime.startsWith("audio/") && ext !in supportedExt) continue
+
+                    val contentUri = ContentUris.withAppendedId(
+                        MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                        id
+                    )
+                    val title = cursor.getString(titleCol)?.takeIf { it.isNotBlank() }
+                        ?: displayName.substringBeforeLast('.')
+                        .ifBlank { "Audio $id" }
+                    val artist = cursor.getString(artistCol)?.takeIf { it.isNotBlank() && it != "<unknown>" }
+                        ?: "Local Audio"
+                    val durationMs = cursor.getLong(durCol).coerceAtLeast(0L)
+                    val sizeBytes = cursor.getLong(sizeCol).coerceAtLeast(0L)
+
+                    results.put(JSONObject().apply {
+                        put("uri", contentUri.toString())
+                        put("title", title)
+                        put("artist", artist)
+                        put("durationMs", durationMs)
+                        put("sizeBytes", sizeBytes)
+                        put("mimeType", mime.ifBlank { "audio/mpeg" })
+                        put("displayName", displayName)
+                    })
+                }
+            }
+        }.onFailure { err ->
+            addEventLog("MediaStore scan error: ${err.message}")
+        }
+        return results
+    }
+
     fun addLocalAudioUris(uris: List<Uri>): JSONObject {
         val snap = sessionSnapshot ?: return JSONObject().put("error", "No active session")
         val myRole = myRole()
@@ -357,6 +426,8 @@ class SyncNadaEngine private constructor(private val appContext: Context) {
 
         val warnings = JSONArray()
         scope.launch {
+            val total = uris.size
+            var imported = 0
             for (uri in uris) {
                 runCatching {
                     val displayName = queryDisplayName(uri) ?: "track.mp3"
@@ -384,8 +455,10 @@ class SyncNadaEngine private constructor(private val appContext: Context) {
                         lastNotificationText = "Warning: '${track.title}' exceeds 50 MB and may take longer on slower Wi-Fi."
                     }
 
+                    imported++
+                    val shouldBroadcastNow = (imported == 1 || imported == total || imported % 5 == 0)
                     if (isCoordinator) {
-                        coordinatorAddTrack(track)
+                        coordinatorAddTrack(track, broadcastNow = shouldBroadcastNow)
                     } else {
                         // Upload DJ/participant track to coordinator first, then propose addition.
                         val uploadUrl = "http://$currentHostIp:$currentHttpPort/tracks/upload"
@@ -406,11 +479,14 @@ class SyncNadaEngine private constructor(private val appContext: Context) {
                     addEventLog("Failed to import track: ${err.message}")
                 }
             }
+            if (isCoordinator && imported > 0) {
+                broadcastSnapshot()
+            }
         }
         return JSONObject().put("queuedCount", uris.size).put("warnings", warnings)
     }
 
-    private fun coordinatorAddTrack(track: TrackInfo) {
+    private fun coordinatorAddTrack(track: TrackInfo, broadcastNow: Boolean = true) {
         val snap = sessionSnapshot ?: return
         val updatedQueue = snap.queue + track
         val updated = snap.copy(
@@ -418,12 +494,14 @@ class SyncNadaEngine private constructor(private val appContext: Context) {
             queue = updatedQueue
         )
         sessionSnapshot = updated
-        broadcastSnapshot()
+        if (broadcastNow) {
+            broadcastSnapshot()
+        }
 
         // Auto-start if nothing is currently selected
         if (updated.currentTrackId == null) {
             selectTrack(track.trackId)
-        } else {
+        } else if (broadcastNow) {
             prefetchNextTrack(updated)
         }
     }

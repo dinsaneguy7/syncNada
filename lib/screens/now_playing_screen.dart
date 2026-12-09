@@ -5,6 +5,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../models/sync_state.dart';
 import '../services/sync_bridge.dart';
 import '../widgets/host_vote_dialog.dart';
+import 'library_picker_sheet.dart';
 
 class NowPlayingScreen extends StatelessWidget {
   final SyncNadaAppState state;
@@ -68,6 +69,14 @@ class NowPlayingScreen extends StatelessWidget {
     );
   }
 
+  void _showLibrarySheet(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => LibraryPickerSheet(bridge: bridge),
+    );
+  }
+
   void _showQueueSheet(BuildContext context) {
     final session = state.session;
     if (session == null) return;
@@ -91,8 +100,9 @@ class NowPlayingScreen extends StatelessWidget {
                     ),
                   ),
                   FilledButton.tonalIcon(
-                    onPressed: () async {
-                      await bridge.pickAudioFiles();
+                    onPressed: () {
+                      Navigator.of(ctx).pop();
+                      _showLibrarySheet(context);
                     },
                     icon: const Icon(Icons.add),
                     label: const Text('Add Songs'),
@@ -392,7 +402,7 @@ class NowPlayingScreen extends StatelessWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: FilledButton.tonalIcon(
-                    onPressed: () => bridge.pickAudioFiles(),
+                    onPressed: () => _showLibrarySheet(context),
                     icon: const Icon(Icons.library_music),
                     label: const Text('Add Music'),
                     style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
