@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide RepeatMode;
 import 'package:syncplay_core/syncplay_core.dart';
 import '../models/player_models.dart';
 import '../services/native_bridge.dart';
