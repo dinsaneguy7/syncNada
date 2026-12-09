@@ -36,10 +36,30 @@ jobs:
           cat <<'EOF' > ~/.gradle/init.d/mirror.gradle
           gradle.settingsEvaluated { settings ->
               def mirrorUrl = "https://maven-central.storage-download.googleapis.com/maven2/"
-              [settings.pluginManagement.repositories, settings.dependencyResolutionManagement.repositories].each { repos ->
-                  def m = repos.maven { url = mirrorUrl }
-                  repos.remove(m)
-                  repos.add(0, m)
+              def pluginRepos = settings.pluginManagement.repositories
+              def wasEmpty = pluginRepos.isEmpty()
+              def pm = pluginRepos.maven { url = mirrorUrl }
+              pluginRepos.remove(pm)
+              pluginRepos.add(0, pm)
+              if (wasEmpty) {
+                  pluginRepos.gradlePluginPortal()
+              }
+
+              def depRepos = settings.dependencyResolutionManagement.repositories
+              if (!depRepos.isEmpty()) {
+                  def dm = depRepos.maven { url = mirrorUrl }
+                  depRepos.remove(dm)
+                  depRepos.add(0, dm)
+              }
+          }
+          allprojects {
+              repositories.all { repo ->
+                  if (repo instanceof org.gradle.api.artifacts.repositories.MavenArtifactRepository) {
+                      def u = repo.url.toString()
+                      if (u.startsWith("https://repo.maven.apache.org/maven2")) {
+                          repo.url = uri("https://maven-central.storage-download.googleapis.com/maven2/")
+                      }
+                  }
               }
           }
           EOF
