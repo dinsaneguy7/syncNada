@@ -79,7 +79,7 @@ class _SyncNadaAppState extends State<SyncNadaApp> {
       MaterialPageRoute<void>(
         builder: (_) => ValueListenableBuilder<SyncNadaAppState>(
           valueListenable: _stateNotifier,
-          builder: (_, liveState, _) => builder(liveState),
+          builder: (context, liveState, child) => builder(liveState),
         ),
       ),
     );
@@ -105,7 +105,7 @@ class _SyncNadaAppState extends State<SyncNadaApp> {
       ),
       home: ValueListenableBuilder<SyncNadaAppState>(
         valueListenable: _stateNotifier,
-        builder: (_, state, _) {
+        builder: (context, state, child) {
           if (state.session != null) {
             return NowPlayingScreen(
               state: state,
