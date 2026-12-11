@@ -32,7 +32,10 @@ void main() {
     });
 
     test('SyncController local pause toggles without affecting session', () {
-      final controller = SyncController(localDeviceId: 'listener-1');
+      final controller = SyncController(
+        localDeviceId: 'listener-1',
+        localDeviceName: 'Listener',
+      );
       expect(controller.isLocalPaused, isFalse);
       controller.setLocalPaused(true);
       expect(controller.isLocalPaused, isTrue);
@@ -41,19 +44,26 @@ void main() {
     });
 
     test('SyncController.transferHost promotes target and demotes old host to coHost', () {
-      final host = SyncController(localDeviceId: 'host-1');
-      host.createHostSession(
+      final host = SyncController(
+        localDeviceId: 'host-1',
+        localDeviceName: 'Host',
+      );
+      host.startHostSession(
         sessionId: 'sess-1',
-        hostName: 'Host',
+        sessionName: 'Party',
         hostNowNanos: 1000,
       );
-      host.onPeerJoined(
-        const SessionPeer(
-          deviceId: 'peer-2',
-          name: 'Maya',
-          role: SessionRole.dj,
+      host.applyRemoteSnapshot(
+        host.state!.copyWith(
+          peers: [
+            ...host.state!.peers,
+            const SessionPeer(
+              deviceId: 'peer-2',
+              name: 'Maya',
+              role: SessionRole.dj,
+            ),
+          ],
         ),
-        hostNowNanos: 2000,
       );
 
       final msg = host.transferHost(
@@ -75,27 +85,31 @@ void main() {
     });
 
     test('SyncController.tallyHostVotes picks majority and breaks ties deterministically', () {
-      final controller = SyncController(localDeviceId: 'host-1');
-      controller.createHostSession(
+      final controller = SyncController(
+        localDeviceId: 'host-1',
+        localDeviceName: 'Host',
+      );
+      controller.startHostSession(
         sessionId: 'sess-1',
-        hostName: 'Host',
+        sessionName: 'Party',
         hostNowNanos: 1000,
       );
-      controller.onPeerJoined(
-        const SessionPeer(
-          deviceId: 'dj-1',
-          name: 'DJ',
-          role: SessionRole.dj,
+      controller.applyRemoteSnapshot(
+        controller.state!.copyWith(
+          peers: [
+            ...controller.state!.peers,
+            const SessionPeer(
+              deviceId: 'dj-1',
+              name: 'DJ',
+              role: SessionRole.dj,
+            ),
+            const SessionPeer(
+              deviceId: 'cohost-1',
+              name: 'CoHost',
+              role: SessionRole.coHost,
+            ),
+          ],
         ),
-        hostNowNanos: 2000,
-      );
-      controller.onPeerJoined(
-        const SessionPeer(
-          deviceId: 'cohost-1',
-          name: 'CoHost',
-          role: SessionRole.coHost,
-        ),
-        hostNowNanos: 3000,
       );
 
       // Tie: 1 vote for dj-1, 1 vote for cohost-1 -> coHost wins
