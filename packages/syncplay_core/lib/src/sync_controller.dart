@@ -421,15 +421,17 @@ class SyncController {
   }) {
     final cur = _state;
     if (cur == null || cur.hostDeviceId != localDeviceId) return null;
-    if (!cur.members.containsKey(targetDeviceId)) return null;
+    if (!cur.peers.any((p) => p.deviceId == targetDeviceId)) return null;
 
-    final updatedMembers = Map<String, SessionMember>.from(cur.members);
-    final oldHost = updatedMembers[localDeviceId];
-    if (oldHost != null) {
-      updatedMembers[localDeviceId] = oldHost.copyWith(role: SessionRole.coHost);
-    }
-    final newHost = updatedMembers[targetDeviceId]!;
-    updatedMembers[targetDeviceId] = newHost.copyWith(role: SessionRole.host);
+    final updatedPeers = cur.peers.map((p) {
+      if (p.deviceId == localDeviceId) {
+        return p.copyWith(role: SessionRole.coHost);
+      }
+      if (p.deviceId == targetDeviceId) {
+        return p.copyWith(role: SessionRole.host);
+      }
+      return p;
+    }).toList();
 
     final nextEpoch = cur.epoch + 1;
     _seq = 1;
@@ -437,9 +439,9 @@ class SyncController {
       epoch: nextEpoch,
       sequenceNumber: _seq,
       hostDeviceId: targetDeviceId,
-      members: updatedMembers,
+      peers: updatedPeers,
     );
-    _fence.reset(epoch: nextEpoch, sequence: _seq);
+    _fence?.reset(epoch: nextEpoch, sequence: _seq);
 
     return ProtocolMessage(
       type: MessageType.hostTransfer,
@@ -462,9 +464,10 @@ class SyncController {
     final cur = _state;
     if (cur == null || votes.isEmpty) return null;
 
+    final peerById = {for (final p in cur.peers) p.deviceId: p};
     final counts = <String, int>{};
     for (final candidateId in votes.values) {
-      if (cur.members.containsKey(candidateId)) {
+      if (peerById.containsKey(candidateId)) {
         counts[candidateId] = (counts[candidateId] ?? 0) + 1;
       }
     }
@@ -481,8 +484,8 @@ class SyncController {
       ..sort((a, b) {
         final countCmp = counts[b]!.compareTo(counts[a]!);
         if (countCmp != 0) return countCmp;
-        final rankA = roleRank(cur.members[a]!.role);
-        final rankB = roleRank(cur.members[b]!.role);
+        final rankA = roleRank(peerById[a]!.role);
+        final rankB = roleRank(peerById[b]!.role);
         final rankCmp = rankB.compareTo(rankA);
         if (rankCmp != 0) return rankCmp;
         return a.compareTo(b);

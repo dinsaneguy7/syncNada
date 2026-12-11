@@ -182,6 +182,7 @@ class SessionState {
   SessionState copyWith({
     int? epoch,
     int? sequenceNumber,
+    String? hostDeviceId,
     bool? poolMode,
     double? sessionVolume,
     PlaybackStatus? status,
@@ -197,7 +198,7 @@ class SessionState {
       SessionState(
         sessionId: sessionId,
         sessionName: sessionName,
-        hostDeviceId: hostDeviceId,
+        hostDeviceId: hostDeviceId ?? this.hostDeviceId,
         epoch: epoch ?? this.epoch,
         sequenceNumber: sequenceNumber ?? this.sequenceNumber,
         poolMode: poolMode ?? this.poolMode,
