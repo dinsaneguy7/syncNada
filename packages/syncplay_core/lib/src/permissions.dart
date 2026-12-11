@@ -1,10 +1,12 @@
 enum SessionRole {
   host,
+  coHost,
   dj,
   listener;
 
   static SessionRole fromWire(String? raw) => switch (raw) {
         'host' => SessionRole.host,
+        'co_host' => SessionRole.coHost,
         'dj' => SessionRole.dj,
         _ => SessionRole.listener,
       };
@@ -20,6 +22,7 @@ enum PermissionAction {
   toggleDj,
   togglePoolMode,
   removePeer,
+  transferHost,
   endSession,
 }
 
@@ -44,7 +47,9 @@ class PermissionPolicy {
   }) {
     switch (action) {
       case PermissionAction.addSong:
-        if (role == SessionRole.host || role == SessionRole.dj) {
+        if (role == SessionRole.host ||
+            role == SessionRole.coHost ||
+            role == SessionRole.dj) {
           return const PermissionDecision.allow();
         }
         if (poolMode) {
@@ -58,7 +63,9 @@ class PermissionPolicy {
       case PermissionAction.skipTrack:
       case PermissionAction.seek:
       case PermissionAction.reorderQueue:
-        if (role == SessionRole.host || role == SessionRole.dj) {
+        if (role == SessionRole.host ||
+            role == SessionRole.coHost ||
+            role == SessionRole.dj) {
           return const PermissionDecision.allow();
         }
         return const PermissionDecision.deny(
@@ -66,7 +73,9 @@ class PermissionPolicy {
         );
 
       case PermissionAction.setSessionVolume:
-        if (role == SessionRole.host || role == SessionRole.dj) {
+        if (role == SessionRole.host ||
+            role == SessionRole.coHost ||
+            role == SessionRole.dj) {
           return const PermissionDecision.allow();
         }
         return const PermissionDecision.deny(
@@ -76,12 +85,20 @@ class PermissionPolicy {
       case PermissionAction.toggleDj:
       case PermissionAction.togglePoolMode:
       case PermissionAction.removePeer:
+        if (role == SessionRole.host || role == SessionRole.coHost) {
+          return const PermissionDecision.allow();
+        }
+        return const PermissionDecision.deny(
+          'Only the host or co-host can manage people',
+        );
+
+      case PermissionAction.transferHost:
       case PermissionAction.endSession:
         if (role == SessionRole.host) {
           return const PermissionDecision.allow();
         }
         return const PermissionDecision.deny(
-          'Only the host can manage people or end session',
+          'Only the host can transfer ownership or end session',
         );
     }
   }

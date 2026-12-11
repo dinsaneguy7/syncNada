@@ -404,4 +404,105 @@ class SyncController {
         hostTimeNanos: hostNowNanos,
         payload: {'targetId': targetId, 'reason': reason},
       );
+
+  bool _localPaused = false;
+  bool get isLocalPaused => _localPaused;
+
+  /// Pauses or resumes playback locally on this device without affecting
+  /// the shared session state.
+  void setLocalPaused(bool paused) {
+    _localPaused = paused;
+  }
+
+  /// Transfers host ownership directly to [targetDeviceId] without voting.
+  ProtocolMessage? transferHost({
+    required String targetDeviceId,
+    required int hostNowNanos,
+  }) {
+    final cur = _state;
+    if (cur == null || cur.hostDeviceId != localDeviceId) return null;
+    if (!cur.members.containsKey(targetDeviceId)) return null;
+
+    final updatedMembers = Map<String, SessionMember>.from(cur.members);
+    final oldHost = updatedMembers[localDeviceId];
+    if (oldHost != null) {
+      updatedMembers[localDeviceId] = oldHost.copyWith(role: SessionRole.coHost);
+    }
+    final newHost = updatedMembers[targetDeviceId]!;
+    updatedMembers[targetDeviceId] = newHost.copyWith(role: SessionRole.host);
+
+    final nextEpoch = cur.epoch + 1;
+    _seq = 1;
+    _state = cur.copyWith(
+      epoch: nextEpoch,
+      sequenceNumber: _seq,
+      hostDeviceId: targetDeviceId,
+      members: updatedMembers,
+    );
+    _fence.reset(epoch: nextEpoch, sequence: _seq);
+
+    return ProtocolMessage(
+      type: MessageType.hostTransfer,
+      sessionId: cur.sessionId,
+      sessionEpoch: cur.epoch,
+      sequenceNumber: cur.sequenceNumber + 1,
+      senderId: localDeviceId,
+      hostTimeNanos: hostNowNanos,
+      payload: {
+        'newHostId': targetDeviceId,
+        'newEpoch': nextEpoch,
+        'state': _state!.toJson(),
+      },
+    );
+  }
+
+  /// Deterministically tallies [votes] (voterId -> candidateId) when the host
+  /// leaves suddenly. Tie-breaker: coHost > dj > listener, then deviceId.
+  String? tallyHostVotes(Map<String, String> votes) {
+    final cur = _state;
+    if (cur == null || votes.isEmpty) return null;
+
+    final counts = <String, int>{};
+    for (final candidateId in votes.values) {
+      if (cur.members.containsKey(candidateId)) {
+        counts[candidateId] = (counts[candidateId] ?? 0) + 1;
+      }
+    }
+    if (counts.isEmpty) return null;
+
+    int roleRank(SessionRole role) => switch (role) {
+          SessionRole.host => 4,
+          SessionRole.coHost => 3,
+          SessionRole.dj => 2,
+          SessionRole.listener => 1,
+        };
+
+    final sorted = counts.keys.toList()
+      ..sort((a, b) {
+        final countCmp = counts[b]!.compareTo(counts[a]!);
+        if (countCmp != 0) return countCmp;
+        final rankA = roleRank(cur.members[a]!.role);
+        final rankB = roleRank(cur.members[b]!.role);
+        final rankCmp = rankB.compareTo(rankA);
+        if (rankCmp != 0) return rankCmp;
+        return a.compareTo(b);
+      });
+    return sorted.first;
+  }
+
+  /// Plain-English sync status so normal users understand their phone's
+  /// delay or drift relative to the host's phone.
+  static String formatUserSyncStatus(double driftMs, {double? networkRttMs}) {
+    final absDrift = driftMs.abs().round();
+    final rttNote = networkRttMs != null
+        ? ' (network delay ~${(networkRttMs / 2).round()} ms)'
+        : '';
+    if (absDrift <= 5) {
+      return 'In sync with host (±$absDrift ms)$rttNote';
+    } else if (driftMs > 0) {
+      return 'Your phone is $absDrift ms ahead of the host$rttNote';
+    } else {
+      return 'Your phone is $absDrift ms behind the host$rttNote';
+    }
+  }
 }

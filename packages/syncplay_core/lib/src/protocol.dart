@@ -12,6 +12,8 @@ enum MessageType {
   fileRequest,
   fileChunk,
   roleUpdate,
+  hostTransfer,
+  hostVote,
   volume,
   endSession,
   error;
@@ -33,6 +35,8 @@ enum MessageType {
         MessageType.fileRequest => 'file_request',
         MessageType.fileChunk => 'file_chunk',
         MessageType.roleUpdate => 'role_update',
+        MessageType.hostTransfer => 'host_transfer',
+        MessageType.hostVote => 'host_vote',
         MessageType.volume => 'volume',
         MessageType.endSession => 'end_session',
         MessageType.error => 'error',
